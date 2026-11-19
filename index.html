@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Estimate your next paycheque in British Columbia: gross pay, CPP, EI, income tax, stat holiday pay and take-home pay.">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}</style>
+<title>B.C. Payday Estimator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: plain header, form on the left separated by rules, a pay stub box on the right (stacks on phones) */
+:root{
+  --bg:#ffffff; --fg:#16181c; --muted:#4f535b; --line:#dcdde0; --field:#f6f6f7;
+  --accent:#2a55a0; --accent-fg:#ffffff; --warn:#9a5b00; --neg:#a2352a;
+  --cpp:#7a93c4; --ei:#c9a24a; --tax:#c0705f;
+  --f:"Public Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141517; --fg:#eef0f2; --muted:#b0b4bb; --line:#30333a; --field:#1d1f23;
+  --accent:#86a9e8; --accent-fg:#0d1626; --warn:#e3ad5c; --neg:#ec8a7d;
+  --cpp:#8fa6d4; --ei:#d6b25e; --tax:#d98a79; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141517; --fg:#eef0f2; --muted:#b0b4bb; --line:#30333a; --field:#1d1f23;
+  --accent:#86a9e8; --accent-fg:#0d1626; --warn:#e3ad5c; --neg:#ec8a7d;
+  --cpp:#8fa6d4; --ei:#d6b25e; --tax:#d98a79; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--f);font-size:16px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 56px}
+.wrap{max-width:1060px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+h1,h2{margin:0;text-wrap:balance;font-weight:700}
+h1{font-size:30px;letter-spacing:-.01em}
+h2{font-size:19px}
+p{margin:0}
+.num,td,.split b,.netbig,.paydate{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent)}
+
+header p{color:var(--muted);margin-top:4px;max-width:60ch}
+
+/* period */
+.period{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;border-block:1px solid var(--line);padding-block:14px}
+.navbtn{border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:9px 14px;font-size:15px}
+.navbtn:hover{border-color:var(--fg)}
+.pmain{min-width:0;text-align:center;display:flex;flex-direction:column;gap:2px;align-items:center}
+.pmain .k{font-size:15px;color:var(--muted)}
+.paydate{font-size:28px;font-weight:700}
+.pmeta{display:flex;flex-wrap:wrap;gap:2px 14px;justify-content:center;color:var(--muted);font-size:15px}
+.pmeta b{color:var(--fg);font-weight:600}
+.pill{font-size:15px;font-weight:600;color:var(--accent)}
+.pill.warn{color:var(--warn)}
+.pill.past{color:var(--muted)}
+@media (max-width:600px){
+  .period{grid-template-columns:1fr 1fr;row-gap:14px}
+  .pmain{grid-column:1/-1;grid-row:1}
+  #prev{justify-self:start}#next{justify-self:end}
+  .paydate{font-size:24px}
+}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:40px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr);gap:28px}}
+.col{display:flex;flex-direction:column;min-width:0}
+.sec{display:flex;flex-direction:column;gap:16px;padding-block:28px;border-top:1px solid var(--line);min-width:0}
+.col > .sec:first-child,.col > .sec[hidden] + .sec{border-top:0;padding-top:0}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px 20px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font-size:15px;font-weight:600}
+.inp{display:flex;align-items:center;border:1px solid var(--line);border-radius:4px;background:var(--field)}
+.inp:focus-within{border-color:var(--accent)}
+.inp span{padding:0 10px;color:var(--muted)}
+.inp input{border:0;background:transparent;padding:10px 12px;font-size:16px;width:100%;min-width:0}
+.inp input:focus{outline:none}
+.inp span + input{padding-left:0}
+select.plain{border:1px solid var(--line);border-radius:4px;background:var(--field);padding:10px 10px;width:100%;font-size:16px}
+.check{display:flex;gap:10px;align-items:center;font-size:15px}
+.hint{font-size:15px;color:var(--muted);max-width:62ch;line-height:1.6}
+
+.hhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.tabs{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.tabs button{border:0;background:var(--bg);padding:8px 14px;font-size:15px;color:var(--muted)}
+.tabs button + button{border-left:1px solid var(--line)}
+.tabs button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--bg);padding:8px 13px;border-radius:4px;font-size:15px}
+.btn:hover{border-color:var(--fg)}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:600}
+
+.days{overflow-x:auto}
+table.dt{width:100%;border-collapse:collapse;font-size:16px}
+.dt th:last-child,.dt td:last-child{padding-right:0}
+.dt tr.has-note td{padding-bottom:2px}
+.dt tr.note td{border-top:0;padding:0 0 8px}
+.hcell{display:flex;align-items:center;gap:6px}
+.clr{width:34px;height:34px;flex:none;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--muted);font-size:20px;line-height:1;padding:0}
+.clr:hover{color:var(--neg);border-color:var(--neg)}
+.hcell .clr[hidden]{display:block!important;visibility:hidden}
+.dt th{font-size:14px;color:var(--muted);text-align:left;padding:6px 8px 6px 0;font-weight:500}
+.dt td{padding:7px 10px 7px 0;border-top:1px solid var(--line);vertical-align:middle}
+.dt tr.wk td{font-size:14px;color:var(--muted);font-weight:600;padding-block:8px}
+.dt tr.future td.d{color:var(--muted)}
+.dt .d{white-space:nowrap}
+.dt .d b{display:inline-block;width:40px;font-weight:600}
+.dt select{border:1px solid var(--line);border-radius:4px;background:var(--field);padding:6px 8px;font-size:15px}
+.dt input{width:80px;border:1px solid var(--line);border-radius:4px;background:var(--field);padding:6px 10px;font-size:16px;text-align:right}
+.dt input:disabled{opacity:.4}
+.dt input.auto{color:var(--muted);font-style:italic}
+.tag{font-size:14px;color:var(--muted);font-style:italic}
+.tag.hol{color:var(--accent);font-style:normal}
+.split{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px;color:var(--muted)}
+.split b{color:var(--fg);font-weight:600}
+
+details{border-top:1px solid var(--line);padding-block:4px}
+details[open]{padding-bottom:20px}
+details > *:not(summary){margin-top:8px}
+summary{cursor:pointer;padding-block:16px;font-weight:600;font-size:17px}
+.hols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 16px}
+
+/* stub */
+.stub{position:sticky;top:max(16px,env(safe-area-inset-top,0px));gap:28px}
+@media (max-width:860px){.stub{position:static}}
+.stubcard{border:1px solid var(--fg);border-radius:4px}
+.stubhead{padding:16px 18px 14px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.stubhead .k{font-size:16px;font-weight:600}
+.netbig{font-size:42px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+#netSub{font-size:15px}
+#taxTag{font-size:13px;color:var(--muted);text-align:right}
+.bar{display:flex;height:8px;margin:0 18px;background:var(--line)}
+.bar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:2px 12px;padding:8px 18px 4px;font-size:14px;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:8px;height:8px;margin-right:5px;background:var(--c)}
+.stubsec{padding:16px 18px}
+.stubsec + .stubsec{border-top:1px solid var(--line)}
+table.st{width:100%;border-collapse:collapse;font-size:16px}
+.st th{font-size:14px;color:var(--muted);font-weight:500;text-align:right;padding:2px 0 4px}
+.st th:first-child{text-align:left;color:var(--fg);font-weight:600}
+.st td{padding:6px 0 6px 10px;text-align:right}
+.st td:first-child{text-align:left;padding-left:0}
+.st tr.tot td{border-top:1px solid var(--fg);font-weight:700;padding-top:6px}
+.st .sub td{color:var(--muted);font-size:13px;padding-top:0}
+.neg{color:var(--neg)}
+.foot{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px 18px;border-top:1px solid var(--line)}
+.list{display:flex;flex-direction:column}
+.list button{display:grid;grid-template-columns:1fr auto;gap:0 10px;text-align:left;border:0;border-top:1px solid var(--line);background:transparent;padding:12px 0}
+.list button:first-child{border-top:0}
+.list button:hover .lp,.list button[aria-current="true"] .lp{color:var(--accent)}
+.lp{font-weight:600;font-size:16px}
+.ls{font-size:14px;color:var(--muted);grid-column:1}
+.ln{grid-row:1/3;grid-column:2;align-self:center;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:4px;font-size:14px;z-index:30}
+
+/* phone: take-home bar pinned to the bottom so the result is always in view */
+.mbar{display:none}
+@media (max-width:860px){
+  body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  .mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;align-items:center;justify-content:space-between;gap:12px;
+    background:var(--bg);border-top:1px solid var(--fg);
+    padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+  .mbar.away{display:none}
+  .mbar .k{font-size:13px;color:var(--muted);display:block}
+  .mbar b{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+  .mbar small{display:block;font-size:13px;color:var(--muted)}
+  .toast{bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+}
+@media (max-width:600px){
+  body{font-size:16px}
+  .sec{padding-block:22px}
+  .tools .check{width:100%}
+  .dt th,.dt td{padding-right:6px}
+  .dt .d b{display:block;width:auto}
+  .dt select{max-width:132px;font-size:16px}
+  .dt input{width:64px;padding:6px 8px}
+  .netbig{font-size:38px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>B.C. Payday Estimator</h1>
+    <p>Work out your next paycheque. For hourly workers in British Columbia who get paid on the 15th and the last working day of the month.<span id="schedLabel" hidden></span></p>
+  </header>
+
+  <section class="period" aria-label="Pay period">
+    <button class="navbtn" id="prev" aria-label="Previous payday">← <span class="t">Previous</span></button>
+    <div class="pmain">
+      <span class="k">Payday</span>
+      <div class="paydate" id="pPay">–</div>
+      <div class="pmeta">
+        <span>Covers hours from <b id="pRange">–</b></span>
+        <span id="pStatus"></span>
+      </div>
+      <div class="pmeta"><span>Hours on <span id="pProc">–</span> go on the next cheque.</span></div>
+    </div>
+    <button class="navbtn" id="next" aria-label="Next payday"><span class="t">Next</span> →</button>
+  </section>
+
+  <div class="grid">
+    <div class="col">
+      <section class="sec" hidden>
+        <h2>Pay schedule</h2>
+        <div class="fields">
+          <div class="field"><label for="sched">How often you're paid</label><select id="sched" class="plain">
+            <option value="semi">Twice a month: 15th and last day</option>
+            <option value="biweekly">Every two weeks</option></select></div>
+          <div class="field" id="anchorF" hidden><label for="anchor">One of your paydays</label><div class="inp"><input id="anchor" type="date"></div></div>
+          <div class="field"><label for="procDays">Processing days before payday</label><div class="inp"><input id="procDays" type="number" step="1" min="0" max="15" inputmode="numeric"></div></div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h2>Your pay</h2>
+        <div class="fields">
+          <div class="field"><label for="rate">Hourly wage</label><div class="inp"><span>$</span><input id="rate" type="number" step="0.25" min="0" inputmode="decimal"></div></div>
+          <div class="field"><label for="vac">Vacation pay</label><div class="inp"><input id="vac" type="number" step="1" min="0" max="20" inputmode="decimal" placeholder="0"><span>%</span></div></div>
+          <div class="field"><label for="otMode">Overtime</label><select id="otMode" class="plain">
+            <option value="bc">B.C. rules</option>
+            <option value="weekly">Only after 40 hrs a week</option>
+            <option value="none">None</option></select></div>
+          <div class="field"><label for="statMode">Stat holiday pay</label><select id="statMode" class="plain">
+            <option value="avg">B.C. average day's pay</option>
+            <option value="fixed">Hours at my wage</option></select></div>
+        </div>
+        <label class="check"><input type="checkbox" id="vacOnStat"> Also add vacation pay to stat and sick pay</label>
+        <p class="hint">Most B.C. workers get 4% vacation pay, or 6% after five years. Under B.C. rules, overtime is time and a half after 8 hours in a day or 40 in a week, and double time after 12 hours in a day.</p>
+        <p class="hint">A stat holiday pays your average day's pay from the 30 days before it, as long as you were paid on at least 15 of those days. If you work the stat, you also get time and a half for the hours you work.</p>
+      </section>
+
+      <section class="sec">
+        <div class="hhead">
+          <h2>Your hours</h2>
+          <div class="tabs" role="group" aria-label="How to enter hours">
+            <button id="mDays" aria-pressed="true">Each day</button>
+            <button id="mTotals" aria-pressed="false">Totals</button>
+          </div>
+        </div>
+        <div id="daysBox">
+          <div class="tools" style="margin-bottom:10px">
+            <label class="check"><input type="checkbox" id="fill8"> Fill blank weekdays with 8 hrs in every period <span class="muted">(shown in grey)</span></label>
+            <label class="check"><input type="checkbox" id="fillPeriod"> Fill blank weekdays with 8 hrs in this period</label>
+            <button class="btn" id="resetDays">Reset period</button>
+            <label class="check"><input type="checkbox" id="showWe"> Show weekends</label>
+          </div>
+          <div class="days"><table class="dt" id="dayTable"></table></div>
+        </div>
+        <div id="totalsBox" hidden>
+          <p class="hint">Type in the totals from your timecard.</p>
+          <div class="fields">
+            <div class="field"><label for="tReg">Regular</label><div class="inp"><input id="tReg" type="number" step="0.01" min="0"><span>hrs</span></div></div>
+            <div class="field"><label for="tOt">Overtime</label><div class="inp"><input id="tOt" type="number" step="0.01" min="0"><span>hrs</span></div></div>
+            <div class="field"><label for="tDt">Double time</label><div class="inp"><input id="tDt" type="number" step="0.01" min="0"><span>hrs</span></div></div>
+            <div class="field"><label for="tStat">Stat holiday</label><div class="inp"><input id="tStat" type="number" step="0.01" min="0"><span>hrs</span></div></div>
+            <div class="field"><label for="tSick">Paid sick</label><div class="inp"><input id="tSick" type="number" step="0.01" min="0"><span>hrs</span></div></div>
+          </div>
+          <div class="tools"><button class="btn" id="fromDays">Use my daily hours</button></div>
+        </div>
+        <div class="split" id="hoursSplit"></div>
+      </section>
+
+      <details id="taxDet">
+        <summary>Tax claim amounts</summary>
+        <div class="fields">
+          <div class="field"><label for="fedClaim">Federal (TD1)</label><div class="inp"><span>$</span><input id="fedClaim" type="number" step="1" min="0" placeholder="16452"></div></div>
+          <div class="field"><label for="bcClaim">B.C. (TD1BC)</label><div class="inp"><span>$</span><input id="bcClaim" type="number" step="1" min="0" placeholder="13216"></div></div>
+          <div class="field"><label for="extraTax">Extra tax per cheque</label><div class="inp"><span>$</span><input id="extraTax" type="number" step="1" min="0" placeholder="0"></div></div>
+        </div>
+        <p class="hint">Leave these blank unless you claimed more than the basic amount on your TD1 forms.</p>
+      </details>
+
+      <details>
+        <summary>Holidays</summary>
+        <p class="hint">Paydays and cut-offs skip these days. Untick any your employer doesn't take off.</p>
+        <div class="hols" id="holList"></div>
+      </details>
+
+      <details>
+        <summary>How this is worked out</summary>
+        <p class="hint">Payday is the 15th and the last day of the month, moved earlier if it lands on a weekend or holiday. Hours from the three working days before payday are paid on the next cheque.</p>
+        <p class="hint">CPP, EI and income tax follow the CRA's payroll formulas. Paydays from July to December 2026 use B.C.'s temporary 6.14% rate, which makes up for the rate going up partway through the year. 2027 paydays are estimates until the CRA publishes next year's numbers.</p>
+        <p class="hint">This doesn't stop CPP and EI when you reach the yearly maximum, so if you earn over about $69,000 a year your last few cheques will be a bit bigger than shown. Your pay stub is always the final word.</p>
+        <p class="hint">Stat holiday pay follows the B.C. Employment Standards Act: everything you earned in the 30 days before the holiday, divided by the number of days you were paid. Overtime counts. Vacation pay added to each cheque doesn't. The page uses the hours you've entered for earlier periods, so fill those in for the most accurate number.</p>
+        <p class="hint">What you type stays in your browser. Nothing is sent anywhere.</p>
+      </details>
+    </div>
+
+    <aside class="col stub">
+      <div class="stubcard" id="stubcard">
+        <div class="stubhead">
+          <div>
+            <div class="k">Take-home pay</div>
+            <div class="netbig" id="net">$0.00</div>
+            <div class="muted" id="netSub"></div>
+          </div>
+          <span id="taxTag"></span>
+        </div>
+        <div class="bar" id="bar" aria-hidden="true"></div>
+        <div class="legend"><span style="--c:var(--accent)">Take-home</span><span style="--c:var(--tax)">Tax</span><span style="--c:var(--cpp)">CPP</span><span style="--c:var(--ei)">EI</span></div>
+        <div class="stubsec">
+          <table class="st" id="earnT"></table>
+        </div>
+        <div class="stubsec">
+          <table class="st" id="dedT"></table>
+        </div>
+        <div class="foot">
+          <button class="btn primary" id="copy">Copy summary</button>
+          <span class="hint" id="pace"></span>
+        </div>
+      </div>
+
+      <div>
+        <h2 style="margin-bottom:6px">Next paydays</h2>
+        <div class="list" id="upcoming"></div>
+        <button class="btn" id="upMore" type="button" style="margin-top:8px;width:100%">Show more paydays</button>
+        <p class="hint" style="margin-top:6px" id="fillHint">Blank weekdays count as 8 hours.</p>
+      </div>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<div class="mbar" id="mbar">
+  <div><span class="k">Take-home pay</span><b id="mNet">$0.00</b><small id="mSub"></small></div>
+  <button class="btn" id="mGo" type="button">Breakdown</button>
+</div>
+
+<script>
+/* ===== dates ===== */
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseD=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtShort=d=>`${MON[d.getMonth()]} ${d.getDate()}`;
+const fmtLong=d=>`${DOW[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+function nthWeekday(y,m,wd,n){const f=new Date(y,m,1);return new Date(y,m,1+((wd-f.getDay()+7)%7)+7*(n-1))}
+function mondayBefore(y,m,d){let t=new Date(y,m,d-1);while(t.getDay()!==1)t=addDays(t,-1);return t}
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)}
+function holidaysFor(y){
+  const L=[];const add=(key,name,date,stat,obs)=>L.push({key,name,date,stat,obs});
+  add('newyear',"New Year's Day",new Date(y,0,1),true,true);
+  add('family','Family Day',nthWeekday(y,1,1,3),true,false);
+  add('goodfri','Good Friday',addDays(easter(y),-2),true,false);
+  add('victoria','Victoria Day',mondayBefore(y,4,25),true,false);
+  add('canada','Canada Day',new Date(y,6,1),true,true);
+  add('bcday','B.C. Day',nthWeekday(y,7,1,1),true,false);
+  add('labour','Labour Day',nthWeekday(y,8,1,1),true,false);
+  add('ndtr','Truth and Reconciliation Day',new Date(y,8,30),true,true);
+  add('thanks','Thanksgiving',nthWeekday(y,9,1,2),true,false);
+  add('remem','Remembrance Day',new Date(y,10,11),true,true);
+  add('xmas','Christmas Day',new Date(y,11,25),true,true);
+  add('boxing','Boxing Day (bank holiday, not a B.C. stat)',new Date(y,11,26),false,true);
+  const taken=new Set();
+  for(const h of L){let d=h.date;if(h.obs){while(d.getDay()===0||d.getDay()===6||taken.has(ymd(d)))d=addDays(d,1)}h.day=ymd(d);h.id=y+'-'+h.key;taken.add(h.day)}
+  return L;
+}
+
+/* ===== tax tables ===== */
+const BASE={fedR:[.14,.205,.26,.29,.33],fedB:[58523,117045,181440,258482],fedBPA:16452,cea:1501,
+  bcR:[.0506,.077,.105,.1229,.147,.168,.205],bcB:[50363,100728,115648,140430,190405,265545],bcBPA:13216,
+  bcRed:575,bcRedThr:25570,bcRedRate:.0356,cppRate:.0595,cppEx:3500,eiRate:.0163,P:24,label:'2026 tables (Jan)'};
+const TAX={
+  '2026H1':BASE,
+  '2026H2':{...BASE,bcR:[.0614,...BASE.bcR.slice(1)],bcRed:805,label:'2026 tables (July)'},
+  '2027':{...BASE,bcR:[.056,...BASE.bcR.slice(1)],bcRed:690,estimate:true,label:'2027 estimate'}
+};
+function taxFor(pay){const y=pay.getFullYear();if(y<=2025)return TAX['2026H1'];if(y===2026)return pay.getMonth()<6?TAX['2026H1']:TAX['2026H2'];return TAX['2027']}
+const r2=x=>Math.round((x+Number.EPSILON)*100)/100;
+function prog(A,R,B){let t=0,prev=0;for(let i=0;i<R.length;i++){const top=i<B.length?B[i]:Infinity;if(A>prev)t+=R[i]*(Math.min(A,top)-prev);prev=top}return t}
+
+/* ===== pay engine (pure) ===== */
+function calcPay(h,o,T){
+  const rate=+o.rate||0, otRate=rate*1.5, dtRate=rate*2;
+  const lines=[
+    {k:'Regular',rate,hrs:h.reg,amt:r2(rate*h.reg)},
+    {k:'Overtime',rate:otRate,hrs:h.ot,amt:r2(otRate*h.ot)},
+    {k:'Double time',rate:dtRate,hrs:h.dt,amt:r2(dtRate*h.dt)},
+    {k:'Worked stat',rate:otRate,hrs:h.statWork||0,amt:r2(otRate*(h.statWork||0))},
+    h.statPay!=null
+      ?{k:'Stat Hol',rate:null,hrs:null,amt:r2(h.statPay),note:h.statDays?`${h.statDays} day${h.statDays>1?'s':''}`:''}
+      :{k:'Stat Hol',rate,hrs:h.stat,amt:r2(rate*h.stat)},
+    {k:'Sick Hours',rate,hrs:h.sick,amt:r2(rate*h.sick)},
+  ];
+  const amt=k=>lines.find(l=>l.k===k).amt;
+  const vacBase=amt('Regular')+amt('Overtime')+amt('Double time')+amt('Worked stat')+(o.vacOnStat?amt('Stat Hol')+amt('Sick Hours'):0);
+  const vac=r2(vacBase*(+o.vac||0)/100);
+  lines.push({k:'Auto Vac',rate:null,hrs:null,amt:vac,pct:+o.vac||0});
+  const gross=r2(lines.reduce((s,l)=>s+l.amt,0));
+  const P=T.P;
+  const cpp=Math.max(0,r2((gross-T.cppEx/P)*T.cppRate));
+  const ei=r2(gross*T.eiRate);
+  const cppBase=cpp*(0.0495/T.cppRate), cppEnh=cpp-cppBase;
+  const A=Math.max(0,P*(gross-cppEnh));
+  const credits=P*cppBase+P*ei;
+  const fedClaim=o.fedClaim>0?+o.fedClaim:T.fedBPA, bcClaim=o.bcClaim>0?+o.bcClaim:T.bcBPA;
+  const fedA=Math.max(0,prog(A,T.fedR,T.fedB)-T.fedR[0]*(fedClaim+credits)-T.fedR[0]*Math.min(T.cea,P*gross));
+  let bcA=Math.max(0,prog(A,T.bcR,T.bcB)-T.bcR[0]*(bcClaim+credits));
+  const S=Math.max(0,T.bcRed-T.bcRedRate*Math.max(0,A-T.bcRedThr));
+  bcA=Math.max(0,bcA-S);
+  const fed=fedA/P, bc=bcA/P, extra=+o.extraTax||0;
+  const tax=r2(fed+bc+extra);
+  const net=r2(gross-cpp-ei-tax);
+  return {lines,gross,cpp,ei,fed:r2(fed),bc:r2(bc),extra,tax,net};
+}
+function splitDays(days,mode){
+  let reg=0,ot=0,dt=0,stat=0,sick=0,sw=0,statDays=0,wd=0,sd=0;const wk={};
+  for(const d of days){
+    const h=Math.max(0,+d.hours||0);
+    if(d.type==='stat'){stat+=h;statDays++;continue}
+    if(d.type==='statwork'){sw+=Math.min(h,12);dt+=Math.max(0,h-12);statDays++;if(h>0)wd++;continue}
+    if(d.type==='sick'){sick+=h;if(h>0)sd++;continue}
+    if(d.type!=='work')continue;
+    if(h>0)wd++;
+    let r=h,o=0,t=0;
+    if(mode==='bc'){if(h>12){t=h-12;o=4;r=8}else if(h>8){o=h-8;r=8}}
+    const dt0=parseD(d.date),mon=ymd(addDays(dt0,-((dt0.getDay()+6)%7)));
+    const used=wk[mon]||0;
+    if(mode!=='none'&&used+r>40){const ex=used+r-40;r-=ex;o+=ex}
+    wk[mon]=used+r;reg+=r;ot+=o;dt+=t;
+  }
+  const f=x=>r2(x);
+  return {reg:f(reg),ot:f(ot),dt:f(dt),stat:f(stat),sick:f(sick),statWork:f(sw),statDays,workedDays:wd,sickDays:sd};
+}
+
+/* ===== state ===== */
+const KEY='payday.public.v1';
+const TODAY=ymd(new Date());
+const SEED={rate:20,vac:4,vacOnStat:true,otMode:'bc',fedClaim:'',bcClaim:'',extraTax:'',showWe:false,offHol:[],sched:'semi',anchor:'',procDays:3,periods:{}};
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||typeof S!=='object')S=JSON.parse(JSON.stringify(SEED));
+S.periods=S.periods||{};S.offHol=S.offHol||[];
+if(!S.sched)S.sched='semi';if(S.procDays===undefined||S.procDays==='')S.procDays=3;
+function defaultAnchor(){let d=new Date();while(d.getDay()!==5)d=addDays(d,1);return ymd(d)}
+if(!S.anchor)S.anchor=defaultAnchor();
+S.sched='semi';S.procDays=3; // schedule settings are hidden on the public page
+const perYear=()=>S.sched==='biweekly'?26:24;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ===== holidays & periods ===== */
+let HOL={},HOLLIST=[];
+function buildHolidays(){
+  HOL={};HOLLIST=[];
+  for(let y=2025;y<=2028;y++)for(const h of holidaysFor(y)){HOLLIST.push(h);if(!S.offHol.includes(h.id))HOL[h.day]=h}
+}
+const isWork=d=>d.getDay()!==0&&d.getDay()!==6&&!HOL[ymd(d)];
+function payDateFor(y,m,mid){let d=mid?new Date(y,m,15):new Date(y,m+1,0);while(!isWork(d))d=addDays(d,-1);return d}
+function cutoff(pay){const n=Math.max(0,Math.min(15,Math.round(+S.procDays||0)));let d=pay,c=0;const proc=[];while(c<n){d=addDays(d,-1);if(isWork(d)){c++;proc.push(d)}}return {end:addDays(d,-1),proc:proc.reverse()}}
+let PER=[];
+function buildPeriods(){
+  const pays=[];
+  if(S.sched==='biweekly'){
+    let a=parseD(S.anchor||defaultAnchor());const lo=new Date(2025,0,1),hi=new Date(2028,11,31);
+    while(a>lo)a=addDays(a,-14);
+    for(let d=a;d<=hi;d=addDays(d,14)){let p=d;while(!isWork(p))p=addDays(p,-1);pays.push(p)}
+  }else for(let y=2025;y<=2028;y++)for(let m=0;m<12;m++){pays.push(payDateFor(y,m,true));pays.push(payDateFor(y,m,false))}
+  PER=[];
+  for(let i=1;i<pays.length;i++){const a=cutoff(pays[i-1]),b=cutoff(pays[i]);PER.push({start:addDays(a.end,1),end:b.end,pay:pays[i],proc:b.proc,id:ymd(addDays(a.end,1))})}
+}
+// pf = this period's own fill setting (true/false), or undefined to follow the every-period checkbox
+function defaultDay(d,pf){
+  const h=HOL[ymd(d)];
+  if(d.getDay()===0||d.getDay()===6)return {type:'off',hours:0};
+  if(h)return h.stat?{type:'stat',hours:8}:{type:'off',hours:0};
+  const fill=pf!=null?pf:S.fill8!==false;
+  return {type:'work',hours:fill?8:0};
+}
+const periodFill=sv=>sv&&sv.fill8!=null?sv.fill8:S.fill8!==false;
+function periodDays(p,saved){
+  const out=[];for(let d=p.start;d<=p.end;d=addDays(d,1)){const k=ymd(d);const s=saved&&saved.days&&saved.days[k];out.push({date:k,d,...(s||defaultDay(d,saved&&saved.fill8)),entered:!!s})}
+  return out;
+}
+function hoursFor(p){
+  const sv=S.periods[p.id];
+  if(sv&&sv.mode==='totals'&&sv.totals){const t=sv.totals;return {reg:+t.reg||0,ot:+t.ot||0,dt:+t.dt||0,stat:+t.stat||0,sick:+t.sick||0}}
+  const days=periodDays(p,sv),res=splitDays(days,S.otMode);
+  let sp=0,spd=0;
+  for(const x of days)if(x.type==='stat'||x.type==='statwork'){const pay=statInfo(x.date).pay;sp+=pay;if(x.type==='stat'&&pay>0)spd++}
+  res.statPay=r2(sp);res.statPaidDays=spd;res.paidDays=res.workedDays+res.sickDays+spd;
+  return res;
+}
+/* B.C. stat holiday pay: average day's pay over the 30 calendar days before the holiday */
+function dayEntry(k){
+  const d=parseD(k),p=PER.find(p=>p.start<=d&&d<=p.end);
+  const sv=p&&S.periods[p.id];return (sv&&sv.days&&sv.days[k])||defaultDay(d,sv&&sv.fill8);
+}
+function workPay(h,r){
+  if(S.otMode!=='bc')return h*r;
+  if(h<=8)return h*r;
+  if(h<=12)return 8*r+(h-8)*1.5*r;
+  return 8*r+4*1.5*r+(h-12)*2*r;
+}
+function premiumPay(h,r){return h<=12?h*1.5*r:12*1.5*r+(h-12)*2*r}
+function dayWage(k,depth){
+  const e=dayEntry(k),r=+S.rate||0,h=Math.max(0,+e.hours||0);
+  if(e.type==='work')return workPay(h,r);
+  if(e.type==='sick')return h*r;
+  if(e.type==='stat')return depth<4?statInfo(k,depth+1).pay:8*r;
+  if(e.type==='statwork')return premiumPay(h,r)+(depth<4?statInfo(k,depth+1).pay:8*r);
+  return 0;
+}
+function statInfo(k,depth=0){
+  const e=dayEntry(k),r=+S.rate||0;
+  if(S.statMode==='fixed')return {pay:r2((e.type==='stat'?(+e.hours||0):8)*r),fixed:true,eligible:true};
+  const d=parseD(k);let tot=0,n=0,unk=0;
+  for(let i=1;i<=30;i++){
+    const k2=ymd(addDays(d,-i)),w=dayWage(k2,depth);
+    if(w>0){tot+=w;n++}else if(isUnknownDay(k2))unk++;
+  }
+  // weeks nobody filled in are unknown, not zero: only rule out stat pay when even counting them as worked can't reach 15
+  const eligible=n>=15||n+unk>=15,assumed=eligible&&n<15;
+  const avg=n?tot/n:workPay(8,r);
+  return {pay:eligible?r2(avg):0,avg:r2(avg),n,unk,eligible,assumed};
+}
+// a weekday in a pay period you haven't touched, while auto-fill is off: we don't know if you worked it
+function isUnknownDay(k){
+  const d=parseD(k);
+  if(d.getDay()===0||d.getDay()===6||HOL[k])return false;
+  const p=PER.find(p=>p.start<=d&&d<=p.end);if(!p)return true;
+  const sv=S.periods[p.id];
+  if(sv&&sv.mode==='totals')return true;
+  if(sv&&((sv.days&&Object.keys(sv.days).length)||sv.fill8!=null))return false;
+  return S.fill8===false;
+}
+const opts=()=>({rate:S.rate,vac:S.vac,vacOnStat:S.vacOnStat,fedClaim:S.fedClaim,bcClaim:S.bcClaim,extraTax:S.extraTax});
+
+/* ===== UI ===== */
+const $=id=>document.getElementById(id);
+const money=x=>(x<0?'−$':'$')+Math.abs(x).toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2});
+const hrs=x=>(+x).toFixed(2);
+const dm=x=>x>0?'−'+money(x).slice(1):'$0.00';
+let idx=0;
+function ensureP(){const p=PER[idx];if(!S.periods[p.id])S.periods[p.id]={mode:'days',days:{}};const sv=S.periods[p.id];sv.days=sv.days||{};return sv}
+
+function renderPeriod(){
+  const p=PER[idx];
+  $('pPay').textContent=fmtLong(p.pay);
+  $('pRange').textContent=`${fmtShort(p.start)} – ${fmtShort(p.end)}`;
+  $('pProc').textContent=p.proc.map(fmtShort).join(', ');
+  const t=parseD(TODAY),days=Math.round((p.pay-t)/864e5);
+  let st;
+  if(days<0)st='<span class="pill past">Paid</span>';
+  else if(days===0)st='<span class="pill">Payday is today</span>';
+  else st=`<span class="pill">${days} day${days===1?'':'s'} to payday</span>`;
+  if(ymd(p.end)<TODAY&&days>0)st+=' <span class="pill warn">Hours are final</span>';
+  $('pStatus').innerHTML=st;
+  const sv=S.periods[p.id];const mode=sv&&sv.mode==='totals'?'totals':'days';
+  $('mDays').setAttribute('aria-pressed',mode==='days');$('mTotals').setAttribute('aria-pressed',mode==='totals');
+  $('daysBox').hidden=mode!=='days';$('totalsBox').hidden=mode!=='totals';
+  const t0=(sv&&sv.totals)||{};
+  for(const [id,k] of [['tReg','reg'],['tOt','ot'],['tDt','dt'],['tStat','stat'],['tSick','sick']])$(id).value=t0[k]??'';
+  renderDays();renderUpcoming();calc();
+}
+function renderDays(){
+  const p=PER[idx],sv=S.periods[p.id];
+  $('fillPeriod').checked=periodFill(sv);
+  const days=periodDays(p,sv);
+  let html='<thead><tr><th>Day</th><th>Type</th><th>Hours</th></tr></thead><tbody>';
+  let wkHrs=0,lastMon=null;
+  const flush=()=>{if(lastMon!==null)html+=`<tr class="wk"><td colspan="2">Week of ${fmtShort(parseD(lastMon))}</td><td class="num">${hrs(wkHrs)}</td></tr>`};
+  for(const x of days){
+    const mon=ymd(addDays(x.d,-((x.d.getDay()+6)%7)));
+    if(mon!==lastMon){flush();lastMon=mon;wkHrs=0}
+    wkHrs+=x.type==='off'?0:(+x.hours||0);
+    const we=x.d.getDay()===0||x.d.getDay()===6;
+    if(we&&!S.showWe&&x.type==='off'&&!(+x.hours))continue;
+    const hol=HOL[x.date];
+    const fut=x.date>TODAY;
+    let tag='';
+    const hn=hol?hol.name.replace(/ \(.*\)/,''):'Stat holiday';
+    if(x.type==='stat'||x.type==='statwork'){
+      const si=statInfo(x.date);
+      if(si.fixed)tag=`<span class="tag hol">${hn}</span>`;
+      else if(si.assumed)tag=`<span class="tag hol">${hn}: ${money(si.pay)}, average of the ${si.n} paid day${si.n===1?'':'s'} entered. Earlier weeks are blank, so this assumes you worked enough to qualify.</span>`;
+      else if(si.eligible)tag=`<span class="tag hol">${hn}: ${money(si.pay)}, average of ${si.n} paid days</span>`;
+      else tag=`<span class="tag">${hn}: no stat pay, paid on ${si.n} of the 15 days needed</span>`;
+    }
+    else if(hol)tag=`<span class="tag hol">${hn}</span>`;
+    const auto=!x.entered&&x.type==='work'&&+x.hours;
+    const lockHrs=x.type==='off'||(x.type==='stat'&&S.statMode!=='fixed');
+    const shown=lockHrs||!(+x.hours)?'':x.hours;
+    const canClear=shown!==''||(x.entered&&!(x.type==='work'&&!(+x.hours)));
+    html+=`<tr class="${fut?'future':''} ${we?'weekend':''} ${tag?'has-note':''}" data-d="${x.date}">
+      <td class="d"><b>${DOW[x.d.getDay()]}</b>${fmtShort(x.d)}</td>
+      <td><select aria-label="Type for ${x.date}" data-f="type">
+        ${[['work','Worked'],['stat','Stat holiday'],['statwork','Worked stat'],['sick','Paid sick'],['off','Day off']].map(([v,l])=>`<option value="${v}"${v===x.type?' selected':''}>${l}</option>`).join('')}
+      </select></td>
+      <td><div class="hcell"><input type="number" step="0.01" min="0" max="24" inputmode="decimal" aria-label="Hours for ${x.date}${auto?' (auto-filled)':''}" title="${auto?'Auto-filled':''}" class="${auto?'auto':''}" data-f="hours" value="${shown}"${lockHrs?' disabled':''}><button type="button" class="clr" data-f="clear" aria-label="Clear ${fmtShort(x.d)}" title="Clear this day"${canClear?'':' hidden'}>×</button></div></td></tr>`;
+    if(tag)html+=`<tr class="note"><td colspan="3">${tag}</td></tr>`;
+  }
+  flush();
+  $('dayTable').innerHTML=html+'</tbody>';
+}
+function setDay(date,patch){
+  const sv=ensureP();const p=PER[idx];
+  const cur=sv.days[date]||defaultDay(parseD(date),sv.fill8);
+  sv.days[date]={...cur,...patch};
+  if(patch.type){if(patch.type==='off')sv.days[date].hours=0;else if(!(+sv.days[date].hours))sv.days[date].hours=8}
+  save();
+}
+$('dayTable').addEventListener('input',e=>{
+  const tr=e.target.closest('tr[data-d]');if(!tr)return;
+  const f=e.target.dataset.f;
+  if(f==='hours'){
+    e.target.classList.remove('auto');
+    const sv=ensureP(),d=tr.dataset.d,cur=sv.days[d];
+    // clearing a worked day makes it blank again, so the auto-fill checkbox decides its hours
+    if(e.target.value===''&&(!cur||cur.type==='work')){delete sv.days[d];save()}
+    else setDay(d,{hours:e.target.value===''?0:+e.target.value});
+    const c=e.target.parentNode.querySelector('.clr');if(c)c.hidden=e.target.value===''&&!sv.days[d];
+    updateWeekRows();calc();renderUpcoming()}
+});
+// × clears a day: removes what was entered, and keeps it empty even when auto-fill is on
+$('dayTable').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-f="clear"]');if(!b)return;
+  const tr=b.closest('tr[data-d]'),d=tr.dataset.d,sv=ensureP();
+  delete sv.days[d];
+  const def=defaultDay(parseD(d),sv.fill8);
+  if(def.type==='work'&&+def.hours>0)sv.days[d]={type:'work',hours:0};
+  save();renderDays();calc();renderUpcoming();
+});
+$('dayTable').addEventListener('change',e=>{
+  const tr=e.target.closest('tr[data-d]');if(!tr)return;
+  if(e.target.dataset.f==='type'){setDay(tr.dataset.d,{type:e.target.value});renderDays();calc();renderUpcoming()}
+});
+function updateWeekRows(){
+  // cheap refresh of weekly subtotals without rebuilding inputs
+  const p=PER[idx],days=periodDays(p,S.periods[p.id]);const sums={};
+  for(const x of days){const mon=ymd(addDays(x.d,-((x.d.getDay()+6)%7)));sums[mon]=(sums[mon]||0)+(x.type==='off'?0:(+x.hours||0))}
+  const rows=[...$('dayTable').querySelectorAll('tr.wk td.num')];const vals=Object.values(sums);
+  rows.forEach((td,i)=>{if(vals[i]!==undefined)td.textContent=hrs(vals[i])});
+}
+
+function calc(){
+  const p=PER[idx],T={...taxFor(p.pay),P:perYear()},h=hoursFor(p),r=calcPay(h,opts(),T);
+  $('hoursSplit').innerHTML=`<span>Regular <b>${hrs(h.reg)}</b></span><span>Overtime <b>${hrs(h.ot)}</b></span>${h.dt?`<span>Double <b>${hrs(h.dt)}</b></span>`:''}${h.statPay!=null?(h.statDays?`<span>Stat <b>${h.statDays} day${h.statDays>1?'s':''}</b></span>`:''):`<span>Stat <b>${hrs(h.stat)}</b></span>`}${h.statWork?`<span>Worked stat <b>${hrs(h.statWork)}</b></span>`:''}${h.sick?`<span>Sick <b>${hrs(h.sick)}</b></span>`:''}<span>Hours worked <b>${hrs(h.reg+h.ot+h.dt+(h.statWork||0))}</b></span>`;
+  $('net').textContent=money(r.net);
+  const pd=paidDaysText(h);
+  $('mNet').textContent=money(r.net);
+  $('mSub').textContent=`${fmtShort(p.pay)} payday${h.paidDays!=null?` · ${h.paidDays} paid day${h.paidDays===1?'':'s'}`:''}`;
+  $('netSub').innerHTML=`out of ${money(r.gross)} before deductions${pd?`<br><b style="color:var(--fg);font-weight:600">${pd}</b>`:''}`;
+  $('taxTag').innerHTML=T.estimate?'2027 rates are estimates':'';
+  const g=r.gross||1,seg=(v,c)=>`<i style="width:${Math.max(0,v/g*100)}%;background:var(${c})"></i>`;
+  $('bar').innerHTML=r.gross?seg(r.net,'--accent')+seg(r.tax,'--tax')+seg(r.cpp,'--cpp')+seg(r.ei,'--ei'):'';
+  let e='<thead><tr><th>Earnings</th><th>Rate</th><th>Hours</th><th>This period</th></tr></thead><tbody>';
+  for(const l of r.lines){if(!l.amt&&!l.hrs&&!l.note)continue;e+=`<tr><td>${l.k}${l.pct?` <span class="muted">(${l.pct}%)</span>`:''}</td><td>${l.rate!=null?money(l.rate):''}</td><td>${l.hrs!=null?hrs(l.hrs):(l.note||'')}</td><td>${money(l.amt)}</td></tr>`}
+  e+=`<tr class="tot"><td>Gross Pay</td><td></td><td></td><td>${money(r.gross)}</td></tr></tbody>`;
+  $('earnT').innerHTML=e;
+  $('dedT').innerHTML=`<thead><tr><th>Deductions</th><th></th><th></th><th>This period</th></tr></thead><tbody>
+    <tr><td>Federal tax</td><td></td><td></td><td class="neg">${dm(r2(r.tax-r.bc-r.extra))}</td></tr>
+    <tr><td>B.C. tax</td><td></td><td></td><td class="neg">${dm(r.bc)}</td></tr>
+    ${r.extra?`<tr><td>Extra tax</td><td></td><td></td><td class="neg">${dm(r.extra)}</td></tr>`:''}
+    <tr><td>EI</td><td></td><td></td><td class="neg">${dm(r.ei)}</td></tr>
+    <tr><td>CPP</td><td></td><td></td><td class="neg">${dm(r.cpp)}</td></tr>
+    <tr class="tot"><td>Net Pay</td><td></td><td></td><td>${money(r.net)}</td></tr></tbody>`;
+  const ty=typicalYear(p.pay.getFullYear());
+  const whole=x=>'$'+Math.round(x).toLocaleString('en-CA');
+  $('pace').innerHTML=ty?`Average cheque in ${ty.y}: <b style="color:var(--fg)">${whole(ty.net)}</b> take-home, ${whole(ty.net*ty.P)} for the year. Assumes 8 hours every weekday and paid stats.`:'';
+  window.__last={p,h,r};
+}
+function paidDaysText(h){
+  if(h.paidDays==null)return '';
+  if(!h.paidDays)return 'No paid days in this period';
+  const pl=(n,w)=>`${n} ${w}`;
+  const parts=[];
+  if(h.workedDays)parts.push(pl(h.workedDays,'worked'));
+  if(h.statPaidDays)parts.push(pl(h.statPaidDays,'stat'));
+  if(h.sickDays)parts.push(pl(h.sickDays,'sick'));
+  return `Pays for ${h.paidDays} day${h.paidDays===1?'':'s'}${parts.length>1?` (${parts.join(', ')})`:''}`;
+}
+// a full-time year at your wage: 8 hrs every working weekday plus paid stat holidays, spread evenly over the year's cheques
+function typicalYear(y){
+  const rate=+S.rate||0;if(!rate)return null;
+  let wd=0,stat=0;
+  for(let d=new Date(y,0,1);d.getFullYear()===y;d=addDays(d,1)){
+    if(d.getDay()===0||d.getDay()===6)continue;
+    const h=HOL[ymd(d)];if(!h)wd++;else if(h.stat)stat++;
+  }
+  const P=perYear(),day=workPay(8,rate);
+  const h={reg:wd*8/P,ot:0,dt:0,stat:0,sick:0,statPay:stat*day/P,statDays:0};
+  // tax tables can change mid-year (B.C. did in July 2026), so average the two halves
+  const a=calcPay(h,opts(),{...taxFor(new Date(y,2,1)),P}),b=calcPay(h,opts(),{...taxFor(new Date(y,8,1)),P});
+  return {y,P,gross:(a.gross+b.gross)/2,net:(a.net+b.net)/2,days:wd+stat};
+}
+let upN=6;// how many coming paydays the list shows; "Show more" adds six at a time
+function renderUpcoming(){
+  const t=TODAY;let i0=PER.findIndex(p=>ymd(p.pay)>=t);if(i0<0)i0=0;
+  const list=PER.slice(Math.max(0,i0-1),i0+upN);
+  $('upMore').hidden=i0+upN>=PER.length;
+  $('upcoming').innerHTML=list.map(p=>{const i=PER.indexOf(p);const h=hoursFor(p),r=calcPay(h,opts(),{...taxFor(p.pay),P:perYear()});
+    return `<button data-i="${i}" aria-current="${i===idx}"><span class="lp">${fmtLong(p.pay)}</span><span class="ls">${fmtShort(p.start)} – ${fmtShort(p.end)}${h.paidDays!=null?` · ${h.paidDays} paid day${h.paidDays===1?'':'s'}`:''}${ymd(p.pay)<t?' · paid':''}</span><span class="ln">${money(r.net)}</span></button>`}).join('');
+}
+$('upMore').addEventListener('click',()=>{upN+=6;renderUpcoming()});
+$('upcoming').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b){idx=+b.dataset.i;renderPeriod()}});
+
+function renderHolidays(){
+  const y=PER[idx].pay.getFullYear();
+  const hs=HOLLIST.filter(h=>h.day.startsWith(String(y)));
+  $('holList').innerHTML=hs.map(h=>`<label class="check"><input type="checkbox" data-h="${h.id}"${S.offHol.includes(h.id)?'':' checked'}> <span><b class="num">${fmtShort(parseD(h.day))}</b> ${h.name}${h.day!==ymd(h.date)?' <span class="muted">(observed)</span>':''}</span></label>`).join('');
+}
+$('holList').addEventListener('change',e=>{
+  const id=e.target.dataset.h;if(!id)return;
+  S.offHol=e.target.checked?S.offHol.filter(x=>x!==id):[...S.offHol,id];save();
+  buildHolidays();rebuild();
+});
+function rebuild(){
+  const cur=PER.length?PER[idx].pay:parseD(TODAY);buildPeriods();
+  let best=0,bd=Infinity;PER.forEach((p,i)=>{const d=Math.abs(p.pay-cur);if(d<bd){bd=d;best=i}});idx=best;
+  $('schedLabel').textContent=S.sched==='biweekly'?'paid every two weeks':'paid the 15th and last working day';
+  $('anchorF').hidden=S.sched!=='biweekly';
+  renderPeriod();renderHolidays();
+}
+$('sched').value=S.sched;$('anchor').value=S.anchor;$('procDays').value=S.procDays;
+$('sched').addEventListener('change',e=>{S.sched=e.target.value;save();rebuild()});
+$('anchor').addEventListener('change',e=>{if(e.target.value){S.anchor=e.target.value;save();rebuild()}});
+$('procDays').addEventListener('change',e=>{S.procDays=e.target.value===''?0:+e.target.value;save();rebuild()});
+
+/* inputs */
+function bindSetting(id,key,kind){
+  const el=$(id);
+  if(kind==='check')el.checked=!!S[key];else el.value=S[key]??'';
+  el.addEventListener(kind==='check'?'change':'input',()=>{S[key]=kind==='check'?el.checked:(kind==='num'?(el.value===''?'':+el.value):el.value);save();if(['showWe','statMode','rate','otMode'].includes(key))renderDays();calc();renderUpcoming()});
+}
+if(!S.statMode)S.statMode='avg';
+bindSetting('statMode','statMode','sel');
+bindSetting('rate','rate','num');bindSetting('vac','vac','num');bindSetting('vacOnStat','vacOnStat','check');
+bindSetting('otMode','otMode','sel');bindSetting('fedClaim','fedClaim','num');bindSetting('bcClaim','bcClaim','num');
+bindSetting('extraTax','extraTax','num');bindSetting('showWe','showWe','check');
+
+function setMode(m){const sv=ensureP();sv.mode=m;if(m==='totals'&&!sv.totals){sv.totals=splitDays(periodDays(PER[idx],sv),S.otMode)}save();renderPeriod()}
+$('mDays').onclick=()=>setMode('days');$('mTotals').onclick=()=>setMode('totals');
+for(const [id,k] of [['tReg','reg'],['tOt','ot'],['tDt','dt'],['tStat','stat'],['tSick','sick']])
+  $(id).addEventListener('input',e=>{const sv=ensureP();sv.totals=sv.totals||{};sv.totals[k]=e.target.value===''?0:+e.target.value;save();calc();renderUpcoming()});
+$('fromDays').onclick=()=>{const sv=ensureP();sv.totals=splitDays(periodDays(PER[idx],sv),S.otMode);save();renderPeriod()};
+$('fill8').checked=S.fill8!==false;
+// days cleared with × are saved as "worked, 0 hrs"; ticking a fill box should fill those again
+function dropBlankDays(sv){if(sv&&sv.days)for(const k of Object.keys(sv.days)){const e=sv.days[k];if(e.type==='work'&&!(+e.hours))delete sv.days[k]}}
+// the every-period box applies to every period: it clears any single-period choices
+$('fill8').addEventListener('change',e=>{
+  S.fill8=e.target.checked;
+  for(const sv of Object.values(S.periods)){delete sv.fill8;if(S.fill8)dropBlankDays(sv)}
+  save();renderDays();calc();renderUpcoming();renderFillHint();
+});
+// this period's own fill setting; overrides the every-period checkbox for this period only
+$('fillPeriod').addEventListener('change',e=>{
+  const sv=ensureP();sv.fill8=e.target.checked;if(sv.fill8)dropBlankDays(sv);save();renderDays();calc();renderUpcoming();
+});
+// phone bar: jump to the stub, and hide the bar while the stub itself is on screen
+$('mGo').addEventListener('click',()=>{$('stubcard').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
+try{new IntersectionObserver(es=>{for(const e of es)$('mbar').classList.toggle('away',e.isIntersecting)},{threshold:0.25}).observe($('stubcard'))}catch(e){}
+function renderFillHint(){$('fillHint').hidden=S.fill8===false}
+renderFillHint();
+let resetArm=0;
+$('resetDays').onclick=e=>{
+  if(Date.now()-resetArm>3000){resetArm=Date.now();e.target.textContent='Click again to clear';setTimeout(()=>e.target.textContent='Reset period',3000);return}
+  delete S.periods[PER[idx].id];save();e.target.textContent='Reset period';resetArm=0;renderPeriod();
+};
+$('prev').onclick=()=>{if(idx>0){idx--;renderPeriod();renderHolidays()}};
+$('next').onclick=()=>{if(idx<PER.length-1){idx++;renderPeriod();renderHolidays()}};
+
+function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,1800)}
+$('copy').onclick=()=>{
+  const {p,h,r}=window.__last;
+  const txt=[`Pay date ${fmtLong(p.pay)} (hours ${fmtShort(p.start)} – ${fmtShort(p.end)})`,
+    `Hours: ${hrs(h.reg)} reg, ${hrs(h.ot)} OT${h.dt?`, ${hrs(h.dt)} double`:''}, ${hrs(h.stat)} stat${h.sick?`, ${hrs(h.sick)} sick`:''}`,
+    ...r.lines.filter(l=>l.amt).map(l=>`${l.k}: ${money(l.amt)}`),
+    `Gross: ${money(r.gross)}`,`Income tax: ${dm(r.tax)}`,`EI: ${dm(r.ei)}`,`CPP: ${dm(r.cpp)}`,`Net: ${money(r.net)}`].join('\n');
+  const fallback=()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('Copied')}catch(e){toast('Select and copy the text')}ta.remove()};
+  try{navigator.clipboard.writeText(txt).then(()=>toast('Copied'),fallback)}catch(e){fallback()}
+};
+
+/* boot */
+buildHolidays();buildPeriods();
+idx=PER.findIndex(p=>ymd(p.pay)>=TODAY);if(idx<0)idx=PER.length-1;
+rebuild();
+</script>
+</body>
+</html>
