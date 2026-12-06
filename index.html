@@ -404,8 +404,10 @@ function calcPay(h,o,T){
   const net=r2(gross-cpp-ei-tax);
   return {lines,gross,cpp,ei,fed:r2(fed),bc:r2(bc),extra,tax,net};
 }
-function splitDays(days,mode){
+// prior = regular hours already worked earlier in the week the period starts in (they were on the last cheque)
+function splitDays(days,mode,prior){
   let reg=0,ot=0,dt=0,stat=0,sick=0,sw=0,statDays=0,wd=0,sd=0;const wk={};
+  if(prior)wk[prior.mon]=prior.reg;
   for(const d of days){
     const h=Math.max(0,+d.hours||0);
     if(d.type==='stat'){stat+=h;statDays++;continue}
@@ -472,10 +474,18 @@ function periodDays(p,saved){
   const out=[];for(let d=p.start;d<=p.end;d=addDays(d,1)){const k=ymd(d);const s=saved&&saved.days&&saved.days[k];out.push({date:k,d,...(s||defaultDay(d,saved&&saved.fill8)),entered:!!s})}
   return out;
 }
+// a pay period can start mid-week: the days before it in that week still count toward the 40-hour week
+function priorWeek(p){
+  const mon=addDays(p.start,-((p.start.getDay()+6)%7));
+  if(ymd(mon)>=ymd(p.start))return null;
+  const days=[];for(let d=mon;d<p.start;d=addDays(d,1)){const k=ymd(d);days.push({date:k,...dayEntry(k)})}
+  const hrs=days.reduce((a,x)=>a+(x.type==='off'?0:Math.max(0,+x.hours||0)),0);
+  return {mon:ymd(mon),reg:splitDays(days,S.otMode).reg,hrs,from:mon,to:addDays(p.start,-1)};
+}
 function hoursFor(p){
   const sv=S.periods[p.id];
   if(sv&&sv.mode==='totals'&&sv.totals){const t=sv.totals;return {reg:+t.reg||0,ot:+t.ot||0,dt:+t.dt||0,stat:+t.stat||0,sick:+t.sick||0}}
-  const days=periodDays(p,sv),res=splitDays(days,S.otMode);
+  const days=periodDays(p,sv),res=splitDays(days,S.otMode,priorWeek(p));
   let sp=0,spd=0;
   for(const x of days)if(x.type==='stat'||x.type==='statwork'){const pay=statInfo(x.date).pay;sp+=pay;if(x.type==='stat'&&pay>0)spd++}
   res.statPay=r2(sp);res.statPaidDays=spd;res.paidDays=res.workedDays+res.sickDays+spd;
@@ -558,11 +568,11 @@ function renderDays(){
   $('fillPeriod').checked=periodFill(sv);
   const days=periodDays(p,sv);
   let html='<thead><tr><th>Day</th><th>Type</th><th>Hours</th></tr></thead><tbody>';
-  let wkHrs=0,lastMon=null;
-  const flush=()=>{if(lastMon!==null)html+=`<tr class="wk"><td colspan="2">Week of ${fmtShort(parseD(lastMon))}</td><td class="num">${hrs(wkHrs)}</td></tr>`};
+  let wkHrs=0,lastMon=null;const pw=priorWeek(p);
+  const flush=()=>{if(lastMon!==null)html+=`<tr class="wk"><td colspan="2">Week of ${fmtShort(parseD(lastMon))}${pw&&lastMon===pw.mon?` <span class="muted">(includes ${fmtShort(pw.from)}${pw.to>pw.from?` – ${fmtShort(pw.to)}`:''} from the last cheque)</span>`:''}</td><td class="num">${hrs(wkHrs)}</td></tr>`};
   for(const x of days){
     const mon=ymd(addDays(x.d,-((x.d.getDay()+6)%7)));
-    if(mon!==lastMon){flush();lastMon=mon;wkHrs=0}
+    if(mon!==lastMon){flush();lastMon=mon;wkHrs=pw&&mon===pw.mon?pw.hrs:0}
     wkHrs+=x.type==='off'?0:(+x.hours||0);
     const we=x.d.getDay()===0||x.d.getDay()===6;
     if(we&&!S.showWe&&x.type==='off'&&!(+x.hours))continue;
@@ -628,7 +638,7 @@ $('dayTable').addEventListener('change',e=>{
 });
 function updateWeekRows(){
   // cheap refresh of weekly subtotals without rebuilding inputs
-  const p=PER[idx],days=periodDays(p,S.periods[p.id]);const sums={};
+  const p=PER[idx],days=periodDays(p,S.periods[p.id]);const sums={},pw=priorWeek(p);if(pw)sums[pw.mon]=pw.hrs;
   for(const x of days){const mon=ymd(addDays(x.d,-((x.d.getDay()+6)%7)));sums[mon]=(sums[mon]||0)+(x.type==='off'?0:(+x.hours||0))}
   const rows=[...$('dayTable').querySelectorAll('tr.wk td.num')];const vals=Object.values(sums);
   rows.forEach((td,i)=>{if(vals[i]!==undefined)td.textContent=hrs(vals[i])});
@@ -730,11 +740,11 @@ bindSetting('rate','rate','num');bindSetting('vac','vac','num');bindSetting('vac
 bindSetting('otMode','otMode','sel');bindSetting('fedClaim','fedClaim','num');bindSetting('bcClaim','bcClaim','num');
 bindSetting('extraTax','extraTax','num');bindSetting('showWe','showWe','check');
 
-function setMode(m){const sv=ensureP();sv.mode=m;if(m==='totals'&&!sv.totals){sv.totals=splitDays(periodDays(PER[idx],sv),S.otMode)}save();renderPeriod()}
+function setMode(m){const sv=ensureP();sv.mode=m;if(m==='totals'&&!sv.totals){sv.totals=splitDays(periodDays(PER[idx],sv),S.otMode,priorWeek(PER[idx]))}save();renderPeriod()}
 $('mDays').onclick=()=>setMode('days');$('mTotals').onclick=()=>setMode('totals');
 for(const [id,k] of [['tReg','reg'],['tOt','ot'],['tDt','dt'],['tStat','stat'],['tSick','sick']])
   $(id).addEventListener('input',e=>{const sv=ensureP();sv.totals=sv.totals||{};sv.totals[k]=e.target.value===''?0:+e.target.value;save();calc();renderUpcoming()});
-$('fromDays').onclick=()=>{const sv=ensureP();sv.totals=splitDays(periodDays(PER[idx],sv),S.otMode);save();renderPeriod()};
+$('fromDays').onclick=()=>{const sv=ensureP();sv.totals=splitDays(periodDays(PER[idx],sv),S.otMode,priorWeek(PER[idx]));save();renderPeriod()};
 $('fill8').checked=S.fill8!==false;
 // days cleared with × are saved as "worked, 0 hrs"; ticking a fill box should fill those again
 function dropBlankDays(sv){if(sv&&sv.days)for(const k of Object.keys(sv.days)){const e=sv.days[k];if(e.type==='work'&&!(+e.hours))delete sv.days[k]}}
