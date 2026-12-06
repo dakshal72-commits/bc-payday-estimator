@@ -606,8 +606,9 @@ $('dayTable').addEventListener('input',e=>{
   if(f==='hours'){
     e.target.classList.remove('auto');
     const sv=ensureP(),d=tr.dataset.d,cur=sv.days[d];
-    // clearing a worked day makes it blank again, so the auto-fill checkbox decides its hours
-    if(e.target.value===''&&(!cur||cur.type==='work')){delete sv.days[d];save()}
+    // clearing a worked weekday makes it blank again, so the auto-fill checkbox decides its hours.
+    // a weekend or non-stat holiday set to Worked keeps its type, or its new hours would land on a day off
+    if(e.target.value===''&&(!cur||(cur.type==='work'&&defaultDay(parseD(d),sv.fill8).type==='work'))){delete sv.days[d];save()}
     else setDay(d,{hours:e.target.value===''?0:+e.target.value});
     const c=e.target.parentNode.querySelector('.clr');if(c)c.hidden=e.target.value===''&&!sv.days[d];
     updateWeekRows();calc();renderUpcoming()}
