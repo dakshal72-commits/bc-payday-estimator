@@ -113,6 +113,37 @@ table.dt{width:100%;border-collapse:collapse;font-size:16px}
 .split{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px;color:var(--muted)}
 .split b{color:var(--fg);font-weight:600}
 
+.vtabs{margin-bottom:10px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .dh{font-size:13px;color:var(--muted);text-align:center;font-weight:600}
+.cal .c{min-height:68px;min-width:0;border:1px solid var(--line);border-radius:4px;background:var(--field);padding:4px 5px;text-align:left;display:flex;flex-direction:column;gap:1px;font:inherit;color:inherit}
+.cal button.c:hover{border-color:var(--fg)}
+.cal .c .n{font-size:13px;color:var(--muted);white-space:nowrap}
+.cal .c .h{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2;min-height:20px}
+.cal .c .h.auto{color:var(--muted);font-style:italic;font-weight:600}
+.cal .c .t{font-size:11px;line-height:1.2;color:var(--muted);overflow-wrap:break-word;hyphens:manual;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cal .c .t.hol{color:var(--accent)}
+.cal .c.we{background:transparent}
+.cal .c.out{background:transparent;border-style:dashed;opacity:.6}
+.cal .c.proc{opacity:1;background:repeating-linear-gradient(135deg,transparent 0 6px,var(--line) 6px 7px)}
+.cal .c.pay{outline:2px solid var(--accent);outline-offset:-2px;opacity:1}
+.cal .c.pay .t{color:var(--accent);font-weight:600}
+.cal .c.sel{border:2px solid var(--fg);padding:3px 4px}
+.cal .c.today .n{color:var(--fg);font-weight:700}
+.cal .wkrow{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);font-weight:600;padding:0 2px 8px}
+.calleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin-top:8px}
+.calleg i{display:inline-block;width:14px;height:12px;border:1px solid var(--line);border-radius:2px;vertical-align:-1px;margin-right:5px;background:var(--field)}
+.calleg i.o{border-style:dashed;background:transparent}
+.calleg i.p{background:repeating-linear-gradient(135deg,transparent 0 3px,var(--muted) 3px 4px)}
+.calleg i.y{border:2px solid var(--accent)}
+.caled{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;border:1px solid var(--line);border-radius:4px;padding:10px 12px;margin-top:10px}
+.caled .when{font-weight:600;flex:1 1 100%}
+.caled select{border:1px solid var(--line);border-radius:4px;background:var(--field);padding:6px 8px;font-size:16px}
+.caled input{width:80px;border:1px solid var(--line);border-radius:4px;background:var(--field);padding:6px 10px;font-size:16px;text-align:right}
+.caled input:disabled{opacity:.4}
+.caled input.auto{color:var(--muted);font-style:italic}
+.caled .tag{flex:1 1 100%}
+@media (max-width:600px){.cal{gap:3px}.cal .c{min-height:62px;padding:3px 4px}.cal .c.sel{padding:2px 3px}.cal .c .h{font-size:16px}.cal .c .t{font-size:10px}}
 details{border-top:1px solid var(--line);padding-block:4px}
 details[open]{padding-bottom:20px}
 details > *:not(summary){margin-top:8px}
@@ -242,9 +273,18 @@ table.st{width:100%;border-collapse:collapse;font-size:16px}
             <label class="check"><input type="checkbox" id="fill8"> Fill blank weekdays with 8 hrs in every period <span class="muted">(shown in grey)</span></label>
             <label class="check"><input type="checkbox" id="fillPeriod"> Fill blank weekdays with 8 hrs in this period</label>
             <button class="btn" id="resetDays">Reset period</button>
-            <label class="check"><input type="checkbox" id="showWe"> Show weekends</label>
+            <label class="check" id="showWeL"><input type="checkbox" id="showWe"> Show weekends</label>
           </div>
-          <div class="days"><table class="dt" id="dayTable"></table></div>
+          <div class="tabs vtabs" role="group" aria-label="How to show days" style="display:inline-flex">
+            <button id="vList" type="button" aria-pressed="true">List</button>
+            <button id="vCal" type="button" aria-pressed="false">Calendar</button>
+          </div>
+          <div class="days" id="listBox"><table class="dt" id="dayTable"></table></div>
+          <div id="calBox" hidden>
+            <div class="cal" id="calGrid"></div>
+            <div class="calleg"><span><i></i>This cheque</span><span><i class="o"></i>Last or next cheque</span><span><i class="p"></i>Processing, paid next cheque</span><span><i class="y"></i>Payday</span></div>
+            <div id="calEd"></div>
+          </div>
         </div>
         <div id="totalsBox" hidden>
           <p class="hint">Type in the totals from your timecard.</p>
@@ -338,6 +378,7 @@ const fmtLong=d=>`${DOW[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}, ${d.g
 function nthWeekday(y,m,wd,n){const f=new Date(y,m,1);return new Date(y,m,1+((wd-f.getDay()+7)%7)+7*(n-1))}
 function mondayBefore(y,m,d){let t=new Date(y,m,d-1);while(t.getDay()!==1)t=addDays(t,-1);return t}
 function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)}
+const HSHORT={newyear:"New Year's",family:'Family Day',goodfri:'Good Friday',victoria:'Vic\u00adtoria Day',canada:'Canada Day',bcday:'B.C. Day',labour:'Labour Day',ndtr:'Truth & Recon\u00adciliation',thanks:'Thanks­giving',remem:'Remem­brance',xmas:'Christ\u00admas',boxing:'Boxing Day'};
 function holidaysFor(y){
   const L=[];const add=(key,name,date,stat,obs,proc)=>L.push({key,name,date,stat,obs,proc:!!proc});
   add('newyear',"New Year's Day",new Date(y,0,1),true,true);
@@ -354,7 +395,7 @@ function holidaysFor(y){
   // not a B.C. stat, but most employers that close for it pay the day; payroll (ADP etc.) still runs that day, so it doesn't move the cut-off
   add('boxing','Boxing Day (paid day off, payroll still runs)',new Date(y,11,26),true,true,true);
   const taken=new Set();
-  for(const h of L){let d=h.date;if(h.obs){while(d.getDay()===0||d.getDay()===6||taken.has(ymd(d)))d=addDays(d,1)}h.day=ymd(d);h.id=y+'-'+h.key;taken.add(h.day)}
+  for(const h of L){let d=h.date;if(h.obs){while(d.getDay()===0||d.getDay()===6||taken.has(ymd(d)))d=addDays(d,1)}h.day=ymd(d);h.id=y+'-'+h.key;h.short=HSHORT[h.key]||h.name;taken.add(h.day)}
   return L;
 }
 
@@ -566,9 +607,34 @@ function renderPeriod(){
   for(const [id,k] of [['tReg','reg'],['tOt','ot'],['tDt','dt'],['tStat','stat'],['tSick','sick']])$(id).value=t0[k]??'';
   renderDays();renderUpcoming();calc();
 }
+function dayTag(x){
+  const hol=HOL[x.date],hn=hol?hol.name.replace(/ \(.*\)/,''):'Stat holiday';
+  if(x.type==='stat'||x.type==='statwork'){
+    const si=statInfo(x.date);
+    if(si.fixed)return `<span class="tag hol">${hn}</span>`;
+    if(si.assumed)return `<span class="tag hol">${hn}: ${money(si.pay)}, average of the ${si.n} paid day${si.n===1?'':'s'} entered. Earlier weeks are blank, so this assumes you worked enough to qualify.</span>`;
+    if(si.eligible)return `<span class="tag hol">${hn}: ${money(si.pay)}, average of ${si.n} paid days</span>`;
+    return `<span class="tag">${hn}: no stat pay, paid on ${si.n} of the 15 days needed</span>`;
+  }
+  return hol?`<span class="tag hol">${hn}</span>`:'';
+}
+// type picker + hours box for one day; the list rows and the calendar editor share it
+function dayCtl(x){
+  const auto=!x.entered&&x.type==='work'&&+x.hours;
+  const lockHrs=x.type==='off'||(x.type==='stat'&&S.statMode!=='fixed');
+  const shown=lockHrs||!(+x.hours)?'':x.hours;
+  const canClear=shown!==''||(x.entered&&!(x.type==='work'&&!(+x.hours)));
+  return {auto,
+    sel:`<select aria-label="Type for ${x.date}" data-f="type">${[['work','Worked'],['stat','Stat holiday'],['statwork','Worked stat'],['sick','Paid sick'],['off','Day off']].map(([v,l])=>`<option value="${v}"${v===x.type?' selected':''}>${l}</option>`).join('')}</select>`,
+    hrs:`<div class="hcell"><input type="number" step="0.01" min="0" max="24" inputmode="decimal" aria-label="Hours for ${x.date}${auto?' (auto-filled)':''}" title="${auto?'Auto-filled':''}" class="${auto?'auto':''}" data-f="hours" value="${shown}"${lockHrs?' disabled':''}><button type="button" class="clr" data-f="clear" aria-label="Clear ${fmtShort(x.d)}" title="Clear this day"${canClear?'':' hidden'}>×</button></div>`};
+}
 function renderDays(){
   const p=PER[idx],sv=S.periods[p.id];
   $('fillPeriod').checked=periodFill(sv);
+  const cal=S.view==='cal';
+  $('vList').setAttribute('aria-pressed',!cal);$('vCal').setAttribute('aria-pressed',cal);
+  $('listBox').hidden=cal;$('calBox').hidden=!cal;$('showWeL').hidden=cal;
+  if(cal){renderCal();return}
   const days=periodDays(p,sv);
   let html='<thead><tr><th>Day</th><th>Type</th><th>Hours</th></tr></thead><tbody>';
   let wkHrs=0,lastMon=null;const pw=priorWeek(p);
@@ -579,33 +645,63 @@ function renderDays(){
     wkHrs+=x.type==='off'?0:(+x.hours||0);
     const we=x.d.getDay()===0||x.d.getDay()===6;
     if(we&&!S.showWe&&x.type==='off'&&!(+x.hours))continue;
-    const hol=HOL[x.date];
     const fut=x.date>TODAY;
-    let tag='';
-    const hn=hol?hol.name.replace(/ \(.*\)/,''):'Stat holiday';
-    if(x.type==='stat'||x.type==='statwork'){
-      const si=statInfo(x.date);
-      if(si.fixed)tag=`<span class="tag hol">${hn}</span>`;
-      else if(si.assumed)tag=`<span class="tag hol">${hn}: ${money(si.pay)}, average of the ${si.n} paid day${si.n===1?'':'s'} entered. Earlier weeks are blank, so this assumes you worked enough to qualify.</span>`;
-      else if(si.eligible)tag=`<span class="tag hol">${hn}: ${money(si.pay)}, average of ${si.n} paid days</span>`;
-      else tag=`<span class="tag">${hn}: no stat pay, paid on ${si.n} of the 15 days needed</span>`;
-    }
-    else if(hol)tag=`<span class="tag hol">${hn}</span>`;
-    const auto=!x.entered&&x.type==='work'&&+x.hours;
-    const lockHrs=x.type==='off'||(x.type==='stat'&&S.statMode!=='fixed');
-    const shown=lockHrs||!(+x.hours)?'':x.hours;
-    const canClear=shown!==''||(x.entered&&!(x.type==='work'&&!(+x.hours)));
+    const tag=dayTag(x);
+    const ctl=dayCtl(x);
     html+=`<tr class="${fut?'future':''} ${we?'weekend':''} ${tag?'has-note':''}" data-d="${x.date}">
       <td class="d"><b>${DOW[x.d.getDay()]}</b>${fmtShort(x.d)}</td>
-      <td><select aria-label="Type for ${x.date}" data-f="type">
-        ${[['work','Worked'],['stat','Stat holiday'],['statwork','Worked stat'],['sick','Paid sick'],['off','Day off']].map(([v,l])=>`<option value="${v}"${v===x.type?' selected':''}>${l}</option>`).join('')}
-      </select></td>
-      <td><div class="hcell"><input type="number" step="0.01" min="0" max="24" inputmode="decimal" aria-label="Hours for ${x.date}${auto?' (auto-filled)':''}" title="${auto?'Auto-filled':''}" class="${auto?'auto':''}" data-f="hours" value="${shown}"${lockHrs?' disabled':''}><button type="button" class="clr" data-f="clear" aria-label="Clear ${fmtShort(x.d)}" title="Clear this day"${canClear?'':' hidden'}>×</button></div></td></tr>`;
+      <td>${ctl.sel}</td>
+      <td>${ctl.hrs}</td></tr>`;
     if(tag)html+=`<tr class="note"><td colspan="3">${tag}</td></tr>`;
   }
   flush();
   $('dayTable').innerHTML=html+'</tbody>';
 }
+/* calendar view: the period's weeks Monday to Sunday, from its first day through payday */
+let calSel=null;
+const shortH=x=>String(r2(+x));
+function renderCal(gridOnly){
+  const p=PER[idx],days=periodDays(p,S.periods[p.id]),inP={};for(const x of days)inP[x.date]=x;
+  if(!calSel||!inP[calSel])calSel=inP[TODAY]?TODAY:days[0].date;
+  const last=p.proc.length&&p.proc[p.proc.length-1]>p.pay?p.proc[p.proc.length-1]:p.pay;
+  const from=addDays(p.start,-((p.start.getDay()+6)%7)),to=addDays(last,6-((last.getDay()+6)%7));
+  const procS=new Set(p.proc.map(ymd)),payK=ymd(p.pay),startK=ymd(p.start),endK=ymd(p.end);
+  let html=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="dh" aria-hidden="true">${d}</div>`).join('');
+  let wk=0,anyIn=false;
+  for(let d=from;d<=to;d=addDays(d,1)){
+    const k=ymd(d),x=inP[k],e=x||dayEntry(k),h=e.type==='off'?0:Math.max(0,+e.hours||0),hol=HOL[k];
+    const we=d.getDay()===0||d.getDay()===6;
+    if(k<=endK){wk+=h;if(x)anyIn=true}
+    let t='',tc='';
+    if(k===payK){t='Payday';}
+    else if(e.type==='stat'||e.type==='statwork'){t=e.type==='statwork'?'Worked stat':(hol?hol.short:'Stat');tc='hol'}
+    else if(hol){t=hol.short;tc='hol'}
+    else if(e.type==='sick')t='Sick';
+    else if(e.type==='off'&&!we)t='Off';
+    const auto=x&&!x.entered&&x.type==='work'&&+x.hours;
+    const cls=['c',x?'in':'out',we?'we':'',procS.has(k)?'proc':'',k===payK?'pay':'',k===TODAY?'today':'',x&&k===calSel?'sel':''].join(' ');
+    const lbl=`${d.getDate()===1||k===ymd(from)?MON[d.getMonth()]+' ':''}${d.getDate()}`;
+    const inner=`<span class="n">${lbl}</span><span class="h${auto?' auto':''}">${h&&!(e.type==='stat'&&S.statMode!=='fixed')?shortH(h):''}</span><span class="t ${tc}">${t}</span>`;
+    const desc=`${fmtLong(d)}${h?`, ${shortH(h)} hours`:''}${t?`, ${t}`:''}${x?'':k<startK?', on the last cheque':', on the next cheque'}`;
+    html+=x?`<button type="button" class="${cls}" data-k="${k}" aria-label="${desc}" aria-pressed="${k===calSel}">${inner}</button>`:`<div class="${cls}" aria-label="${desc}">${inner}</div>`;
+    if(d.getDay()===0){
+      const mon=addDays(d,-6);
+      if(anyIn)html+=`<div class="wkrow"><span>Week of ${fmtShort(mon)}</span><span>${hrs(wk)} hrs</span></div>`;
+      wk=0;anyIn=false;
+    }
+  }
+  $('calGrid').innerHTML=html;
+  if(!gridOnly)renderCalEd();
+}
+function renderCalEd(){
+  const p=PER[idx],x=periodDays(p,S.periods[p.id]).find(x=>x.date===calSel);
+  if(!x){$('calEd').innerHTML='';return}
+  const ctl=dayCtl(x),tag=dayTag(x);
+  $('calEd').innerHTML=`<div class="caled" data-d="${x.date}"><span class="when">${fmtLong(x.d)}</span>${ctl.sel}${ctl.hrs}${tag}</div>`;
+}
+$('calGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;calSel=b.dataset.k;renderCal();const i=$('calEd').querySelector('input:not(:disabled)');if(i&&matchMedia('(hover:hover)').matches)i.focus()});
+$('vList').onclick=()=>{S.view='list';save();renderDays()};
+$('vCal').onclick=()=>{S.view='cal';save();renderDays()};
 function setDay(date,patch){
   const sv=ensureP();const p=PER[idx];
   const cur=sv.days[date]||defaultDay(parseD(date),sv.fill8);
@@ -613,8 +709,8 @@ function setDay(date,patch){
   if(patch.type){if(patch.type==='off')sv.days[date].hours=0;else if(!(+sv.days[date].hours))sv.days[date].hours=8}
   save();
 }
-$('dayTable').addEventListener('input',e=>{
-  const tr=e.target.closest('tr[data-d]');if(!tr)return;
+$('daysBox').addEventListener('input',e=>{
+  const tr=e.target.closest('[data-d]');if(!tr)return;
   const f=e.target.dataset.f;
   if(f==='hours'){
     e.target.classList.remove('auto');
@@ -627,20 +723,21 @@ $('dayTable').addEventListener('input',e=>{
     updateWeekRows();calc();renderUpcoming()}
 });
 // × clears a day: removes what was entered, and keeps it empty even when auto-fill is on
-$('dayTable').addEventListener('click',e=>{
+$('daysBox').addEventListener('click',e=>{
   const b=e.target.closest('button[data-f="clear"]');if(!b)return;
-  const tr=b.closest('tr[data-d]'),d=tr.dataset.d,sv=ensureP();
+  const tr=b.closest('[data-d]'),d=tr.dataset.d,sv=ensureP();
   delete sv.days[d];
   const def=defaultDay(parseD(d),sv.fill8);
   if(def.type==='work'&&+def.hours>0)sv.days[d]={type:'work',hours:0};
   save();renderDays();calc();renderUpcoming();
 });
-$('dayTable').addEventListener('change',e=>{
-  const tr=e.target.closest('tr[data-d]');if(!tr)return;
+$('daysBox').addEventListener('change',e=>{
+  const tr=e.target.closest('[data-d]');if(!tr)return;
   if(e.target.dataset.f==='type'){setDay(tr.dataset.d,{type:e.target.value});renderDays();calc();renderUpcoming()}
 });
 function updateWeekRows(){
   // cheap refresh of weekly subtotals without rebuilding inputs
+  if(S.view==='cal'){renderCal(true);return}// redraw the grid only, so the hours box being typed in stays put
   const p=PER[idx],days=periodDays(p,S.periods[p.id]);const sums={},pw=priorWeek(p);if(pw)sums[pw.mon]=pw.hrs;
   for(const x of days){const mon=ymd(addDays(x.d,-((x.d.getDay()+6)%7)));sums[mon]=(sums[mon]||0)+(x.type==='off'?0:(+x.hours||0))}
   const rows=[...$('dayTable').querySelectorAll('tr.wk td.num')];const vals=Object.values(sums);
