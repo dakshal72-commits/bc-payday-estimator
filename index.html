@@ -128,6 +128,14 @@ table.dt{width:100%;border-collapse:collapse;font-size:16px}
 .cal .c.proc{opacity:1;background:repeating-linear-gradient(135deg,transparent 0 6px,var(--line) 6px 7px)}
 .cal .c.pay{outline:2px solid var(--accent);outline-offset:-2px;opacity:1}
 .cal .c.pay .t{color:var(--accent);font-weight:600}
+.cal .c.dim{opacity:.35}
+.cal .c.pay2{outline:2px dashed var(--accent);outline-offset:-2px}
+.cal .c .t.pd{color:var(--accent);font-weight:600}
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.calhead > div{display:flex;flex-direction:column;align-items:center;line-height:1.3}
+.calhead b{font-size:18px}
+.calhead .muted{font-size:14px}
+.calhead .navbtn{padding:6px 14px}
 .cal .c.sel{border:2px solid var(--fg);padding:3px 4px}
 .cal .c.today .n{color:var(--fg);font-weight:700}
 .cal .wkrow{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);font-weight:600;padding:0 2px 8px}
@@ -281,8 +289,9 @@ table.st{width:100%;border-collapse:collapse;font-size:16px}
           </div>
           <div class="days" id="listBox"><table class="dt" id="dayTable"></table></div>
           <div id="calBox" hidden>
+            <div class="calhead"><button class="navbtn" id="calPrev" type="button" aria-label="Previous month">←</button><div><b id="calMon"></b><span class="muted" id="calThis"></span></div><button class="navbtn" id="calNext" type="button" aria-label="Next month">→</button></div>
             <div class="cal" id="calGrid"></div>
-            <div class="calleg"><span><i></i>This cheque</span><span><i class="o"></i>Last or next cheque</span><span><i class="p"></i>Processing, paid next cheque</span><span><i class="y"></i>Payday</span></div>
+            <div class="calleg"><span><i></i>This cheque</span><span><i class="o"></i>Other cheques (tap to switch)</span><span><i class="p"></i>Processing, paid next cheque</span><span><i class="y"></i>Payday</span></div>
             <div id="calEd"></div>
           </div>
         </div>
@@ -657,38 +666,40 @@ function renderDays(){
   flush();
   $('dayTable').innerHTML=html+'</tbody>';
 }
-/* calendar view: the period's weeks Monday to Sunday, from its first day through payday */
-let calSel=null;
+/* calendar view: a whole month, Monday to Sunday. The cheque you're on is solid, other cheques are dashed */
+let calSel=null,calMonth=null;
 const shortH=x=>String(r2(+x));
+const perOf=d=>PER.find(p=>p.start<=d&&d<=p.end);
 function renderCal(gridOnly){
   const p=PER[idx],days=periodDays(p,S.periods[p.id]),inP={};for(const x of days)inP[x.date]=x;
   if(!calSel||!inP[calSel])calSel=inP[TODAY]?TODAY:days[0].date;
-  const last=p.proc.length&&p.proc[p.proc.length-1]>p.pay?p.proc[p.proc.length-1]:p.pay;
-  const from=addDays(p.start,-((p.start.getDay()+6)%7)),to=addDays(last,6-((last.getDay()+6)%7));
-  const procS=new Set(p.proc.map(ymd)),payK=ymd(p.pay),startK=ymd(p.start),endK=ymd(p.end);
+  if(!calMonth)calMonth=new Date(p.pay.getFullYear(),p.pay.getMonth(),1);
+  const m=calMonth.getMonth(),first=calMonth,lastD=new Date(first.getFullYear(),m+1,0);
+  const from=addDays(first,-((first.getDay()+6)%7)),to=addDays(lastD,6-((lastD.getDay()+6)%7));
+  const procS=new Set(p.proc.map(ymd)),pays={};for(const q of PER)pays[ymd(q.pay)]=q;
+  $('calMon').textContent=`${['January','February','March','April','May','June','July','August','September','October','November','December'][m]} ${first.getFullYear()}`;
+  $('calThis').textContent=`Showing the ${fmtShort(p.pay)} cheque`;
   let html=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="dh" aria-hidden="true">${d}</div>`).join('');
-  let wk=0,anyIn=false;
+  let wk=0;
   for(let d=from;d<=to;d=addDays(d,1)){
     const k=ymd(d),x=inP[k],e=x||dayEntry(k),h=e.type==='off'?0:Math.max(0,+e.hours||0),hol=HOL[k];
-    const we=d.getDay()===0||d.getDay()===6;
-    if(k<=endK){wk+=h;if(x)anyIn=true}
+    const we=d.getDay()===0||d.getDay()===6,q=x?p:perOf(d);
+    wk+=h;
     let t='',tc='';
-    if(k===payK){t='Payday';}
+    if(pays[k]){t='Payday';tc='pd'}
     else if(e.type==='stat'||e.type==='statwork'){t=e.type==='statwork'?'Worked stat':(hol?hol.short:'Stat');tc='hol'}
     else if(hol){t=hol.short;tc='hol'}
     else if(e.type==='sick')t='Sick';
     else if(e.type==='off'&&!we)t='Off';
-    const auto=x&&!x.entered&&x.type==='work'&&+x.hours;
-    const cls=['c',x?'in':'out',we?'we':'',procS.has(k)?'proc':'',k===payK?'pay':'',k===TODAY?'today':'',x&&k===calSel?'sel':''].join(' ');
-    const lbl=`${d.getDate()===1||k===ymd(from)?MON[d.getMonth()]+' ':''}${d.getDate()}`;
+    const qs=q&&S.periods[q.id];
+    const auto=!(qs&&qs.days&&qs.days[k])&&e.type==='work'&&+e.hours;
+    const cls=['c',x?'in':'out',d.getMonth()!==m?'dim':'',we?'we':'',procS.has(k)?'proc':'',pays[k]?(pays[k]===p?'pay':'pay2'):'',k===TODAY?'today':'',x&&k===calSel?'sel':''].join(' ');
+    const lbl=`${d.getDate()===1?MON[d.getMonth()]+' ':''}${d.getDate()}`;
     const inner=`<span class="n">${lbl}</span><span class="h${auto?' auto':''}">${h&&!(e.type==='stat'&&S.statMode!=='fixed')?shortH(h):''}</span><span class="t ${tc}">${t}</span>`;
-    const desc=`${fmtLong(d)}${h?`, ${shortH(h)} hours`:''}${t?`, ${t}`:''}${x?'':k<startK?', on the last cheque':', on the next cheque'}`;
-    html+=x?`<button type="button" class="${cls}" data-k="${k}" aria-label="${desc}" aria-pressed="${k===calSel}">${inner}</button>`:`<div class="${cls}" aria-label="${desc}">${inner}</div>`;
-    if(d.getDay()===0){
-      const mon=addDays(d,-6);
-      if(anyIn)html+=`<div class="wkrow"><span>Week of ${fmtShort(mon)}</span><span>${hrs(wk)} hrs</span></div>`;
-      wk=0;anyIn=false;
-    }
+    const where=x?'':q?`, on the ${fmtShort(q.pay)} cheque`:'';
+    const desc=`${fmtLong(d)}${h?`, ${shortH(h)} hours`:''}${t?`, ${t}`:''}${procS.has(k)?', processing day':''}${where}`;
+    html+=q?`<button type="button" class="${cls}" data-k="${k}" aria-label="${desc}" aria-pressed="${!!x&&k===calSel}">${inner}</button>`:`<div class="${cls}" aria-label="${desc}">${inner}</div>`;
+    if(d.getDay()===0){html+=`<div class="wkrow"><span>Week of ${fmtShort(addDays(d,-6))}</span><span>${hrs(wk)} hrs</span></div>`;wk=0}
   }
   $('calGrid').innerHTML=html;
   if(!gridOnly)renderCalEd();
@@ -697,9 +708,15 @@ function renderCalEd(){
   const p=PER[idx],x=periodDays(p,S.periods[p.id]).find(x=>x.date===calSel);
   if(!x){$('calEd').innerHTML='';return}
   const ctl=dayCtl(x),tag=dayTag(x);
-  $('calEd').innerHTML=`<div class="caled" data-d="${x.date}"><span class="when">${fmtLong(x.d)}</span>${ctl.sel}${ctl.hrs}${tag}</div>`;
+  $('calEd').innerHTML=`<div class="caled" data-d="${x.date}"><span class="when">${fmtLong(x.d)} <span class="muted" style="font-weight:400">· ${fmtShort(p.pay)} cheque</span></span>${ctl.sel}${ctl.hrs}${tag}</div>`;
 }
-$('calGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;calSel=b.dataset.k;renderCal();const i=$('calEd').querySelector('input:not(:disabled)');if(i&&matchMedia('(hover:hover)').matches)i.focus()});
+// tapping a day on another cheque switches to that cheque; the month stays put
+$('calGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k;calSel=k;
+  const i=PER.indexOf(perOf(parseD(k)));
+  if(i>=0&&i!==idx){idx=i;renderPeriod();renderHolidays()}else renderCal();
+  const inp=$('calEd').querySelector('input:not(:disabled)');if(inp&&matchMedia('(hover:hover)').matches)inp.focus()});
+$('calPrev').onclick=()=>{calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()-1,1);renderCal(true)};
+$('calNext').onclick=()=>{calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+1,1);renderCal(true)};
 $('vList').onclick=()=>{S.view='list';save();renderDays()};
 $('vCal').onclick=()=>{S.view='cal';save();renderDays()};
 function setDay(date,patch){
@@ -804,7 +821,7 @@ function renderUpcoming(){
     return `<button data-i="${i}" aria-current="${i===idx}"><span class="lp">${fmtLong(p.pay)}</span><span class="ls">${fmtShort(p.start)} – ${fmtShort(p.end)}${h.paidDays!=null?` · ${h.paidDays} paid day${h.paidDays===1?'':'s'}`:''}${ymd(p.pay)<t?' · paid':''}</span><span class="ln">${money(r.net)}</span></button>`}).join('');
 }
 $('upMore').addEventListener('click',()=>{upN+=6;renderUpcoming()});
-$('upcoming').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b){idx=+b.dataset.i;renderPeriod()}});
+$('upcoming').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b){idx=+b.dataset.i;calMonth=null;renderPeriod()}});
 
 function renderHolidays(){
   const y=PER[idx].pay.getFullYear();
@@ -868,8 +885,8 @@ $('resetDays').onclick=e=>{
   if(Date.now()-resetArm>3000){resetArm=Date.now();e.target.textContent='Click again to clear';setTimeout(()=>e.target.textContent='Reset period',3000);return}
   delete S.periods[PER[idx].id];save();e.target.textContent='Reset period';resetArm=0;renderPeriod();
 };
-$('prev').onclick=()=>{if(idx>0){idx--;renderPeriod();renderHolidays()}};
-$('next').onclick=()=>{if(idx<PER.length-1){idx++;renderPeriod();renderHolidays()}};
+$('prev').onclick=()=>{if(idx>0){idx--;calMonth=null;renderPeriod();renderHolidays()}};
+$('next').onclick=()=>{if(idx<PER.length-1){idx++;calMonth=null;renderPeriod();renderHolidays()}};
 
 function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,1800)}
 $('copy').onclick=()=>{
