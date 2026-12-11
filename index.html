@@ -291,9 +291,10 @@ table.st{width:100%;border-collapse:collapse;font-size:16px}
             <label class="check" id="showWeL"><input type="checkbox" id="showWe"> Show weekends</label>
           </div>
           <div class="tabs vtabs" role="group" aria-label="How to show days" style="display:inline-flex">
-            <button id="vList" type="button" aria-pressed="true">List</button>
-            <button id="vCal" type="button" aria-pressed="false">Calendar</button>
+            <button id="vCal" type="button" aria-pressed="true">Calendar</button>
+            <button id="vList" type="button" aria-pressed="false">List</button>
           </div>
+          <span class="muted" style="font-size:14px;margin-left:8px">Opens in the view you pick</span>
           <div class="days" id="listBox"><table class="dt" id="dayTable"></table></div>
           <div id="calBox" hidden>
             <div class="calhead"><button class="navbtn" id="calPrev" type="button" aria-label="Previous month">←</button><div><b id="calMon"></b><span class="muted" id="calThis"></span></div><button class="navbtn" id="calNext" type="button" aria-label="Next month">→</button></div>
@@ -648,7 +649,7 @@ function dayCtl(x){
 function renderDays(){
   const p=PER[idx],sv=S.periods[p.id];
   $('fillPeriod').checked=periodFill(sv);
-  const cal=S.view==='cal';
+  const cal=S.view!=='list';
   $('vList').setAttribute('aria-pressed',!cal);$('vCal').setAttribute('aria-pressed',cal);
   $('listBox').hidden=cal;$('calBox').hidden=!cal;$('showWeL').hidden=cal;
   if(cal){renderCal();return}
@@ -732,6 +733,7 @@ $('calGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-
 $('calRanges').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const i=+b.dataset.i;if(i!==idx){idx=i;calSel=null;renderPeriod();renderHolidays()}});
 $('calPrev').onclick=()=>{calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()-1,1);renderCal(true)};
 $('calNext').onclick=()=>{calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+1,1);renderCal(true)};
+// the calendar is the default; whichever view you pick is saved and opens next time
 $('vList').onclick=()=>{S.view='list';save();renderDays()};
 $('vCal').onclick=()=>{S.view='cal';save();renderDays()};
 function setDay(date,patch){
@@ -769,7 +771,7 @@ $('daysBox').addEventListener('change',e=>{
 });
 function updateWeekRows(){
   // cheap refresh of weekly subtotals without rebuilding inputs
-  if(S.view==='cal'){renderCal(true);return}// redraw the grid only, so the hours box being typed in stays put
+  if(S.view!=='list'){renderCal(true);return}// redraw the grid only, so the hours box being typed in stays put
   const p=PER[idx],days=periodDays(p,S.periods[p.id]);const sums={},pw=priorWeek(p);if(pw)sums[pw.mon]=pw.hrs;
   for(const x of days){const mon=ymd(addDays(x.d,-((x.d.getDay()+6)%7)));sums[mon]=(sums[mon]||0)+(x.type==='off'?0:(+x.hours||0))}
   const rows=[...$('dayTable').querySelectorAll('tr.wk td.num')];const vals=Object.values(sums);
