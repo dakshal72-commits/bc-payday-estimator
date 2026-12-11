@@ -13,17 +13,17 @@
 :root{
   --bg:#ffffff; --fg:#16181c; --muted:#4f535b; --line:#dcdde0; --field:#f6f6f7;
   --accent:#2a55a0; --accent-fg:#ffffff; --warn:#9a5b00; --neg:#a2352a;
-  --cpp:#7a93c4; --ei:#c9a24a; --tax:#c0705f;
+  --cpp:#7a93c4; --ei:#c9a24a; --tax:#c0705f; --calin:#edf1f8; --hatch:#c9ccd3;
   --f:"Public Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#141517; --fg:#eef0f2; --muted:#b0b4bb; --line:#30333a; --field:#1d1f23;
   --accent:#86a9e8; --accent-fg:#0d1626; --warn:#e3ad5c; --neg:#ec8a7d;
-  --cpp:#8fa6d4; --ei:#d6b25e; --tax:#d98a79; color-scheme:dark}}
+  --cpp:#8fa6d4; --ei:#d6b25e; --tax:#d98a79; --calin:#262d3b; --hatch:#5a5f6a; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#141517; --fg:#eef0f2; --muted:#b0b4bb; --line:#30333a; --field:#1d1f23;
   --accent:#86a9e8; --accent-fg:#0d1626; --warn:#e3ad5c; --neg:#ec8a7d;
-  --cpp:#8fa6d4; --ei:#d6b25e; --tax:#d98a79; color-scheme:dark}
+  --cpp:#8fa6d4; --ei:#d6b25e; --tax:#d98a79; --calin:#262d3b; --hatch:#5a5f6a; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--fg);font-family:var(--f);font-size:16px;line-height:1.6;
@@ -124,11 +124,13 @@ table.dt{width:100%;border-collapse:collapse;font-size:16px}
 .cal .c .t{font-size:11px;line-height:1.2;color:var(--muted);overflow-wrap:break-word;hyphens:manual;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .cal .c .t.hol{color:var(--accent)}
 .cal .c.we{background:transparent}
-.cal .c.out{background:transparent;border-style:dashed;opacity:.6}
-.cal .c.proc{opacity:1;background:repeating-linear-gradient(135deg,transparent 0 6px,var(--line) 6px 7px)}
+.cal .c.in{background:var(--calin);border-color:color-mix(in srgb,var(--fg) 25%,transparent)}
+.cal .c.in.we{background:color-mix(in srgb,var(--calin) 55%,transparent)}
+.cal .c.out{background:transparent;border-style:dashed;opacity:.5}
+.cal .c.proc{opacity:1;background:repeating-linear-gradient(135deg,transparent 0 6px,var(--hatch) 6px 7px)}
 .cal .c.pay{outline:2px solid var(--accent);outline-offset:-2px;opacity:1}
 .cal .c.pay .t{color:var(--accent);font-weight:600}
-.cal .c.dim{opacity:.35}
+.cal .c.dim{opacity:.3}
 .cal .c[style*="--pc"]{box-shadow:inset 0 5px 0 var(--pc);padding-top:8px}
 .calranges{display:flex;flex-direction:column;gap:2px;margin-bottom:10px}
 .calranges button{display:flex;align-items:center;gap:10px;border:1px solid transparent;border-radius:4px;background:transparent;padding:5px 8px;text-align:left;font-size:15px}
@@ -147,9 +149,9 @@ table.dt{width:100%;border-collapse:collapse;font-size:16px}
 .cal .c.today .n{color:var(--fg);font-weight:700}
 .cal .wkrow{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);font-weight:600;padding:0 2px 8px}
 .calleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin-top:8px}
-.calleg i{display:inline-block;width:14px;height:12px;border:1px solid var(--line);border-radius:2px;vertical-align:-1px;margin-right:5px;background:var(--field)}
+.calleg i{display:inline-block;width:14px;height:12px;border:1px solid var(--muted);border-radius:2px;vertical-align:-1px;margin-right:5px;background:var(--calin)}
 .calleg i.o{border-style:dashed;background:transparent}
-.calleg i.p{background:repeating-linear-gradient(135deg,transparent 0 3px,var(--muted) 3px 4px)}
+.calleg i.p{background:repeating-linear-gradient(135deg,transparent 0 3px,var(--hatch) 3px 4px)}
 .calleg i.y{border:2px solid var(--accent)}
 .caled{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;border:1px solid var(--line);border-radius:4px;padding:10px 12px;margin-top:10px}
 .caled .when{font-weight:600;flex:1 1 100%}
