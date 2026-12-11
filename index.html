@@ -272,7 +272,7 @@ table.st{width:100%;border-collapse:collapse;font-size:16px}
 
       <details>
         <summary>Holidays</summary>
-        <p class="hint">Paydays and cut-offs skip these days. Untick any your employer doesn't take off.</p>
+        <p class="hint">Paydays and cut-offs skip these days, except Boxing Day: payroll still runs then, so it counts as a processing day. Untick any your employer doesn't take off.</p>
         <div class="hols" id="holList"></div>
       </details>
 
@@ -339,7 +339,7 @@ function nthWeekday(y,m,wd,n){const f=new Date(y,m,1);return new Date(y,m,1+((wd
 function mondayBefore(y,m,d){let t=new Date(y,m,d-1);while(t.getDay()!==1)t=addDays(t,-1);return t}
 function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)}
 function holidaysFor(y){
-  const L=[];const add=(key,name,date,stat,obs)=>L.push({key,name,date,stat,obs});
+  const L=[];const add=(key,name,date,stat,obs,proc)=>L.push({key,name,date,stat,obs,proc:!!proc});
   add('newyear',"New Year's Day",new Date(y,0,1),true,true);
   add('family','Family Day',nthWeekday(y,1,1,3),true,false);
   add('goodfri','Good Friday',addDays(easter(y),-2),true,false);
@@ -351,7 +351,8 @@ function holidaysFor(y){
   add('thanks','Thanksgiving',nthWeekday(y,9,1,2),true,false);
   add('remem','Remembrance Day',new Date(y,10,11),true,true);
   add('xmas','Christmas Day',new Date(y,11,25),true,true);
-  add('boxing','Boxing Day (bank holiday, not a B.C. stat)',new Date(y,11,26),false,true);
+  // not a B.C. stat, but most employers that close for it pay the day; payroll (ADP etc.) still runs that day, so it doesn't move the cut-off
+  add('boxing','Boxing Day (paid day off, payroll still runs)',new Date(y,11,26),true,true,true);
   const taken=new Set();
   for(const h of L){let d=h.date;if(h.obs){while(d.getDay()===0||d.getDay()===6||taken.has(ymd(d)))d=addDays(d,1)}h.day=ymd(d);h.id=y+'-'+h.key;taken.add(h.day)}
   return L;
@@ -448,8 +449,10 @@ function buildHolidays(){
   for(let y=2025;y<=2028;y++)for(const h of holidaysFor(y)){HOLLIST.push(h);if(!S.offHol.includes(h.id))HOL[h.day]=h}
 }
 const isWork=d=>d.getDay()!==0&&d.getDay()!==6&&!HOL[ymd(d)];
+// payroll processing days: weekdays the payroll company works, which includes holidays it doesn't take off
+const isProc=d=>d.getDay()!==0&&d.getDay()!==6&&(!HOL[ymd(d)]||HOL[ymd(d)].proc);
 function payDateFor(y,m,mid){let d=mid?new Date(y,m,15):new Date(y,m+1,0);while(!isWork(d))d=addDays(d,-1);return d}
-function cutoff(pay){const n=Math.max(0,Math.min(15,Math.round(+S.procDays||0)));let d=pay,c=0;const proc=[];while(c<n){d=addDays(d,-1);if(isWork(d)){c++;proc.push(d)}}return {end:addDays(d,-1),proc:proc.reverse()}}
+function cutoff(pay){const n=Math.max(0,Math.min(15,Math.round(+S.procDays||0)));let d=pay,c=0;const proc=[];while(c<n){d=addDays(d,-1);if(isProc(d)){c++;proc.push(d)}}return {end:addDays(d,-1),proc:proc.reverse()}}
 let PER=[];
 function buildPeriods(){
   const pays=[];
