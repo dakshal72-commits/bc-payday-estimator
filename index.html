@@ -126,7 +126,8 @@ table.dt{width:100%;border-collapse:collapse;font-size:16px}
 .cal .c.we{background:transparent}
 .cal .c.in{background:var(--calin);border-color:color-mix(in srgb,var(--fg) 25%,transparent)}
 .cal .c.in.we{background:color-mix(in srgb,var(--calin) 55%,transparent)}
-.cal .c.out{background:transparent;border-style:dashed;opacity:.5}
+.cal .c.out{background:transparent;border-style:dashed;opacity:.4;filter:grayscale(1)}
+.cal .c.out.pay,.cal .c.out.pay2{opacity:.85;filter:none}
 .cal .c.proc{opacity:1;background:repeating-linear-gradient(135deg,transparent 0 6px,var(--hatch) 6px 7px)}
 .cal .c.pay{outline:2px solid var(--accent);outline-offset:-2px;opacity:1}
 .cal .c.pay .t{color:var(--accent);font-weight:600}
@@ -139,6 +140,14 @@ table.dt{width:100%;border-collapse:collapse;font-size:16px}
 .calranges i{flex:none;width:22px;height:6px;border-radius:3px;background:var(--pc)}
 .calranges .r{color:var(--muted);font-weight:400;margin-left:auto;font-variant-numeric:tabular-nums}
 .cal .c.pay2{outline:2px dashed var(--accent);outline-offset:-2px}
+.cal .c.pay.paysel{box-shadow:inset 0 5px 0 var(--pc),0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}
+.paysum{display:flex;flex-direction:column;gap:6px;border:1px solid var(--accent);border-radius:4px;padding:12px 14px;margin-top:10px}
+.paysum .big{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.paysum .row{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:15px;color:var(--muted)}
+.paysum .row b{color:var(--fg);font-weight:600}
+.paysum .btn{align-self:flex-start}
+.theme{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--muted);margin-top:10px}
+.theme select{border:1px solid var(--line);border-radius:4px;background:var(--field);padding:5px 8px;font-size:15px}
 .cal .c .t.pd{color:var(--accent);font-weight:600}
 .calhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
 .calhead > div{display:flex;flex-direction:column;align-items:center;line-height:1.3}
@@ -230,6 +239,7 @@ table.st{width:100%;border-collapse:collapse;font-size:16px}
   <header>
     <h1>B.C. Payday Estimator</h1>
     <p>Work out your next paycheque. For hourly workers in British Columbia who get paid on the 15th and the last working day of the month.<span id="schedLabel" hidden></span></p>
+    <label class="theme">Theme <select id="theme"><option value="auto">Match my phone</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   </header>
 
   <section class="period" aria-label="Pay period">
@@ -302,7 +312,7 @@ table.st{width:100%;border-collapse:collapse;font-size:16px}
             <div class="calhead"><button class="navbtn" id="calPrev" type="button" aria-label="Previous month">←</button><div><b id="calMon"></b><span class="muted" id="calThis"></span></div><button class="navbtn" id="calNext" type="button" aria-label="Next month">→</button></div>
             <div class="calranges" id="calRanges"></div>
             <div class="cal" id="calGrid"></div>
-            <div class="calleg"><span><i></i>Cheque you're on</span><span><i class="o"></i>Other cheques (tap to switch)</span><span><i class="p"></i>Processing, paid next cheque</span><span><i class="y"></i>Payday</span></div>
+            <div class="calleg"><span><i></i>Cheque you're on</span><span><i class="o"></i>Other cheques (tap to switch)</span><span>Tap a payday to see what it pays</span><span><i class="p"></i>Processing, paid next cheque</span><span><i class="y"></i>Payday</span></div>
             <div id="calEd"></div>
           </div>
         </div>
@@ -678,7 +688,7 @@ function renderDays(){
   $('dayTable').innerHTML=html+'</tbody>';
 }
 /* calendar view: a whole month, Monday to Sunday. The cheque you're on is solid, other cheques are dashed */
-let calSel=null,calMonth=null;
+let calSel=null,calMonth=null,calPay=false;// calPay: the box under the calendar shows the cheque's pay instead of one day
 const shortH=x=>String(r2(+x));
 const perOf=d=>PER.find(p=>p.start<=d&&d<=p.end);
 const PCOL=['--cpp','--ei','--tax'];
@@ -709,7 +719,7 @@ function renderCal(gridOnly){
     else if(e.type==='off'&&!we)t='Off';
     const qs=q&&S.periods[q.id];
     const auto=!(qs&&qs.days&&qs.days[k])&&e.type==='work'&&+e.hours;
-    const cls=['c',x?'in':'out',d.getMonth()!==m?'dim':'',we?'we':'',procS.has(k)?'proc':'',pays[k]?(pays[k]===p?'pay':'pay2'):'',k===TODAY?'today':'',x&&k===calSel?'sel':''].join(' ');
+    const cls=['c',calPay&&pays[k]===p?'paysel':'',x?'in':'out',d.getMonth()!==m?'dim':'',we?'we':'',procS.has(k)?'proc':'',pays[k]?(pays[k]===p?'pay':'pay2'):'',k===TODAY?'today':'',x&&!calPay&&k===calSel?'sel':''].join(' ');
     const lbl=`${d.getDate()===1?MON[d.getMonth()]+' ':''}${d.getDate()}`;
     const inner=`<span class="n">${lbl}</span><span class="h${auto?' auto':''}">${h&&!(e.type==='stat'&&S.statMode!=='fixed')?shortH(h):''}</span><span class="t ${tc}">${t}</span>`;
     const where=x?'':q?`, on the ${fmtShort(q.pay)} cheque`:'';
@@ -722,17 +732,33 @@ function renderCal(gridOnly){
   if(!gridOnly)renderCalEd();
 }
 function renderCalEd(){
-  const p=PER[idx],x=periodDays(p,S.periods[p.id]).find(x=>x.date===calSel);
+  const p=PER[idx];
+  if(calPay){
+    const h=hoursFor(p),r=calcPay(h,opts(),{...taxFor(p.pay),P:perYear()});
+    const onPay=perOf(p.pay);
+    $('calEd').innerHTML=`<div class="paysum"><span class="muted">Payday ${fmtLong(p.pay)}</span><span class="big">${money(r.net)} <span class="muted" style="font-size:15px;font-weight:400">take-home</span></span>
+      <div class="row"><span>Pays for <b>${fmtShort(p.start)} – ${fmtShort(p.end)}</b></span>${h.paidDays!=null?`<span><b>${h.paidDays}</b> paid day${h.paidDays===1?'':'s'}</span>`:''}<span><b>${hrs(h.reg+h.ot+h.dt+(h.statWork||0))}</b> hrs worked</span><span><b>${money(r.gross)}</b> before deductions</span></div>
+      <span class="hint">Only the days this cheque pays for are in colour. Tap one to change its hours.</span>
+      ${onPay&&onPay!==p?`<button type="button" class="btn" id="payDayHrs">Hours worked on ${fmtShort(p.pay)} go on the ${fmtShort(onPay.pay)} cheque →</button>`:''}</div>`;
+    return;
+  }
+  const x=periodDays(p,S.periods[p.id]).find(x=>x.date===calSel);
   if(!x){$('calEd').innerHTML='';return}
   const ctl=dayCtl(x),tag=dayTag(x);
   $('calEd').innerHTML=`<div class="caled" data-d="${x.date}"><span class="when">${fmtLong(x.d)} <span class="muted" style="font-weight:400">· ${fmtShort(p.pay)} cheque</span></span>${ctl.sel}${ctl.hrs}${tag}</div>`;
 }
 // tapping a day on another cheque switches to that cheque; the month stays put
-$('calGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k;calSel=k;
+// tapping a payday shows that cheque: its pay, with only the days it pays for in colour
+$('calGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k;
+  const pq=PER.find(q=>ymd(q.pay)===k);
+  if(pq){calPay=true;const i=PER.indexOf(pq);if(i!==idx){idx=i;renderPeriod();renderHolidays()}else renderCal();$('calEd').scrollIntoView({block:'nearest'});return}
+  calPay=false;calSel=k;
   const i=PER.indexOf(perOf(parseD(k)));
   if(i>=0&&i!==idx){idx=i;renderPeriod();renderHolidays()}else renderCal();
   const inp=$('calEd').querySelector('input:not(:disabled)');if(inp&&matchMedia('(hover:hover)').matches)inp.focus()});
-$('calRanges').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const i=+b.dataset.i;if(i!==idx){idx=i;calSel=null;renderPeriod();renderHolidays()}});
+$('calRanges').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const i=+b.dataset.i;calPay=true;if(i!==idx){idx=i;calSel=null;renderPeriod();renderHolidays()}else renderCal()});
+// from the pay summary: hours worked on payday itself belong to the next cheque
+$('calEd').addEventListener('click',e=>{if(!e.target.closest('#payDayHrs'))return;const p=PER[idx],k=ymd(p.pay),i=PER.indexOf(perOf(p.pay));calPay=false;calSel=k;idx=i;renderPeriod();renderHolidays()});
 $('calPrev').onclick=()=>{calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()-1,1);renderCal(true)};
 $('calNext').onclick=()=>{calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+1,1);renderCal(true)};
 // the calendar is the default; whichever view you pick is saved and opens next time
@@ -918,6 +944,10 @@ $('copy').onclick=()=>{
   try{navigator.clipboard.writeText(txt).then(()=>toast('Copied'),fallback)}catch(e){fallback()}
 };
 
+/* theme: follows the phone unless you pick Light or Dark */
+function applyTheme(){const t=S.theme==='light'||S.theme==='dark'?S.theme:'';if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+$('theme').value=S.theme||'auto';applyTheme();
+$('theme').addEventListener('change',e=>{S.theme=e.target.value;save();applyTheme()});
 /* boot */
 buildHolidays();buildPeriods();
 idx=PER.findIndex(p=>ymd(p.pay)>=TODAY);if(idx<0)idx=PER.length-1;
